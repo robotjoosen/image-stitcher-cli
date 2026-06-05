@@ -12,6 +12,12 @@ type Row struct {
 	TotalWidth int // Width including padding
 }
 
+// StitchResult contains the stitched canvas and row information
+type StitchResult struct {
+	Canvas image.Image
+	Rows   []Row
+}
+
 // StitchImages arranges images in rows with whitespace padding
 // Returns canvas and row metadata for width adjustment
 func StitchImages(images []image.Image, whitespace, maxWidth, imageHeight int) (image.Image, []Row, error) {
