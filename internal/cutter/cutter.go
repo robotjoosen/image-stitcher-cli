@@ -42,69 +42,60 @@ func CutIntoTiles(canvas image.Image, tileSize int) ([]image.Image, error) {
 }
 
 // AdjustAndCut adjusts row widths then cuts into tiles
+// Each row is processed independently to avoid extra white space in shorter rows
 func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]image.Image, error) {
 	if len(result.Rows) == 0 {
 		return []image.Image{}, nil
 	}
 
 	padding := whitespace * 2
+	var allTiles []image.Image
 
-	// First, calculate what canvas height we need based on number of rows
-	// Each row has height = tileSize
-	canvasHeight := len(result.Rows) * tileSize
-
-	// Find the maximum target width across all rows
-	maxTargetWidth := 0
+	// Process each row independently
 	for _, row := range result.Rows {
-		targetWidth := ((row.TotalWidth + tileSize - 1) / tileSize) * tileSize
-		if targetWidth > maxTargetWidth {
-			maxTargetWidth = targetWidth
-		}
-	}
-	if maxTargetWidth == 0 {
-		maxTargetWidth = tileSize
-	}
-
-	// Create canvas with white background
-	canvas := image.NewRGBA(image.Rect(0, 0, maxTargetWidth, canvasHeight))
-	for y := 0; y < canvasHeight; y++ {
-		for x := 0; x < maxTargetWidth; x++ {
-			canvas.Set(x, y, image.White)
-		}
-	}
-
-	// Process each row
-	for rowIdx, row := range result.Rows {
 		// Calculate target width for this row (nearest multiple of tileSize)
 		targetWidth := ((row.TotalWidth + tileSize - 1) / tileSize) * tileSize
 		if targetWidth == 0 {
 			targetWidth = tileSize
 		}
 
-		// Adjust images in this row
+		// Adjust images in this row to fit the target width
 		adjustedImages := adjustRowImages(row.Images, targetWidth, padding)
 
-		// Draw row onto canvas
-		yOffset := rowIdx * tileSize
-		xOffset := whitespace
+		// Create a canvas just for this row
+		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
+		// Fill with white
+		for y := 0; y < tileSize; y++ {
+			for x := 0; x < targetWidth; x++ {
+				rowCanvas.Set(x, y, image.White)
+			}
+		}
 
+		// Draw images onto row canvas
+		xOffset := whitespace
 		for _, img := range adjustedImages {
 			bounds := img.Bounds()
 			// Center image vertically in the tile-sized row
 			imgHeight := bounds.Dy()
-			yPos := yOffset + whitespace + (tileSize-padding-imgHeight)/2
-			if yPos < yOffset {
-				yPos = yOffset + whitespace
+			yPos := whitespace + (tileSize-padding-imgHeight)/2
+			if yPos < 0 {
+				yPos = whitespace
 			}
 
-			draw.Draw(canvas, image.Rect(xOffset, yPos, xOffset+bounds.Dx(), yPos+bounds.Dy()),
+			draw.Draw(rowCanvas, image.Rect(xOffset, yPos, xOffset+bounds.Dx(), yPos+bounds.Dy()),
 				img, bounds.Min, draw.Over)
 			xOffset += bounds.Dx() + padding
 		}
+
+		// Cut this row into tiles and append to result
+		rowTiles, err := CutIntoTiles(rowCanvas, tileSize)
+		if err != nil {
+			return nil, err
+		}
+		allTiles = append(allTiles, rowTiles...)
 	}
 
-	// Cut into tiles
-	return CutIntoTiles(canvas, tileSize)
+	return allTiles, nil
 }
 
 // adjustRowImages crops the widest 30% of images proportionally
