@@ -9,7 +9,7 @@ import (
 // Row represents a row of images with calculated dimensions
 type Row struct {
 	Images     []image.Image
-	TotalWidth int // Width including padding
+	TotalWidth int // Width including horizontal padding
 }
 
 // StitchResult contains the stitched canvas and row information
@@ -19,15 +19,16 @@ type StitchResult struct {
 }
 
 // StitchImages arranges images in rows with whitespace padding
+// whitespaceH: horizontal padding (left/right), whitespaceV: vertical padding (top/bottom)
 // Returns canvas and row metadata for width adjustment
-func StitchImages(images []image.Image, whitespace, maxWidth, imageHeight int) (image.Image, []Row, error) {
+func StitchImages(images []image.Image, whitespaceH, maxWidth, imageHeight int) (image.Image, []Row, error) {
 	if len(images) == 0 {
 		return image.NewRGBA(image.Rect(0, 0, 0, 0)), []Row{}, nil
 	}
 
 	// Calculate dimensions
-	padding := whitespace * 2
-	imageHeightWithPadding := imageHeight + padding
+	hPadding := whitespaceH * 2 // Horizontal padding (left + right)
+	imageHeightWithPadding := imageHeight // Images are already sized for vertical fit
 
 	// Group images into rows
 	var rows []Row
@@ -36,7 +37,7 @@ func StitchImages(images []image.Image, whitespace, maxWidth, imageHeight int) (
 
 	for _, img := range images {
 		imgWidth := img.Bounds().Dx()
-		itemWidth := imgWidth + padding
+		itemWidth := imgWidth + hPadding
 
 		// Start new row if this image wouldn't fit
 		if len(currentRowImages) > 0 && currentRowWidth+itemWidth > maxWidth {
@@ -74,16 +75,17 @@ func StitchImages(images []image.Image, whitespace, maxWidth, imageHeight int) (
 	draw.Draw(canvas, canvas.Bounds(), &image.Uniform{color.White}, image.Point{}, draw.Src)
 
 	// Draw images onto canvas
+	// Images are already vertically centered by their height
 	yOffset := 0
 	for _, row := range rows {
-		xOffset := whitespace
+		xOffset := whitespaceH
 		for _, img := range row.Images {
 			bounds := img.Bounds()
-			// Center image vertically in row
-			yPos := yOffset + whitespace + (imageHeight-bounds.Dy())/2
-			draw.Draw(canvas, image.Rect(xOffset, yPos, xOffset+bounds.Dx(), yPos+bounds.Dy()),
+			// Images are pre-sized to fit vertically within tileSize - 2*whitespaceV
+			// Just draw them at yOffset with horizontal offset
+			draw.Draw(canvas, image.Rect(xOffset, yOffset, xOffset+bounds.Dx(), yOffset+bounds.Dy()),
 				img, bounds.Min, draw.Over)
-			xOffset += bounds.Dx() + padding
+			xOffset += bounds.Dx() + hPadding
 		}
 		yOffset += imageHeightWithPadding
 	}

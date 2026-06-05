@@ -43,12 +43,14 @@ func CutIntoTiles(canvas image.Image, tileSize int) ([]image.Image, error) {
 
 // AdjustAndCut adjusts row widths then cuts into tiles
 // Each row is processed independently to avoid extra white space in shorter rows
-func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]image.Image, error) {
+// whitespaceH: horizontal padding (left/right), whitespaceV: vertical padding (top/bottom)
+func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileSize int) ([]image.Image, error) {
 	if len(result.Rows) == 0 {
 		return []image.Image{}, nil
 	}
 
-	padding := whitespace * 2
+	hPadding := whitespaceH * 2 // Horizontal padding (left + right)
+	vPadding := whitespaceV * 2 // Vertical padding (top + bottom)
 	var allTiles []image.Image
 
 	// Process each row independently
@@ -64,21 +66,21 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 		for _, img := range row.Images {
 			contentWidth += img.Bounds().Dx()
 		}
-		totalPadding := len(row.Images) * padding
+		totalHPadding := len(row.Images) * hPadding
 
-		fmt.Printf("Row %d: images=%d, row.TotalWidth=%d, contentWidth=%d, padding=%d, targetWidth=%d\n",
-			rowIdx, len(row.Images), row.TotalWidth, contentWidth, totalPadding, targetWidth)
+		fmt.Printf("Row %d: images=%d, row.TotalWidth=%d, contentWidth=%d, hPadding=%d, targetWidth=%d\n",
+			rowIdx, len(row.Images), row.TotalWidth, contentWidth, totalHPadding, targetWidth)
 
 		// Adjust images in this row to fit the target width
-		adjustedImages := adjustRowImages(row.Images, targetWidth, padding)
+		adjustedImages := adjustRowImages(row.Images, targetWidth, hPadding)
 
 		// Check adjusted width
 		adjustedContentWidth := 0
 		for _, img := range adjustedImages {
 			adjustedContentWidth += img.Bounds().Dx()
 		}
-		adjustedTotalWidth := adjustedContentWidth + totalPadding
-		fmt.Printf("  After adjustment: contentWidth=%d, total+padding=%d (target=%d)\n",
+		adjustedTotalWidth := adjustedContentWidth + totalHPadding
+		fmt.Printf("  After adjustment: contentWidth=%d, total+hPadding=%d (target=%d)\n",
 			adjustedContentWidth, adjustedTotalWidth, targetWidth)
 
 		// Create a canvas just for this row
@@ -91,24 +93,25 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 		}
 
 		// Draw images onto row canvas
-		// Position images so whitespace is uniform: whitespace on left, image, whitespace, image, ...
-		xPos := whitespace
+		// Position images with horizontal whitespace on left, vertical whitespace on top/bottom
+		xPos := whitespaceH
 
 		for _, img := range adjustedImages {
 			bounds := img.Bounds()
-			// Center image vertically in the tile-sized row
+			// Center image vertically with vertical padding
 			imgHeight := bounds.Dy()
-			yPos := whitespace + (tileSize-padding-imgHeight)/2
-			if yPos < 0 {
-				yPos = whitespace
+			// yPos calculation: whitespaceV + (remaining space - imgHeight) / 2
+			yPos := whitespaceV + (tileSize-vPadding-imgHeight)/2
+			if yPos < whitespaceV {
+				yPos = whitespaceV
 			}
 
 			// Draw the image at current position
 			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
 				img, bounds.Min, draw.Over)
 
-			// Move to next position (add image width + full padding)
-			xPos += bounds.Dx() + padding
+			// Move to next position (add image width + horizontal padding)
+			xPos += bounds.Dx() + hPadding
 		}
 
 		// Cut this row into tiles and append to result

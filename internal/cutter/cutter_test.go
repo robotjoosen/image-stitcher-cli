@@ -62,7 +62,8 @@ func TestAdjustAndCut(t *testing.T) {
 		},
 	}
 
-	tiles, err := AdjustAndCut(result, 10, 1080)
+	// Use 10px vertical whitespace, 10px horizontal whitespace, 1080px tile size
+	tiles, err := AdjustAndCut(result, 10, 10, 1080)
 	if err != nil {
 		t.Fatalf("AdjustAndCut failed: %v", err)
 	}

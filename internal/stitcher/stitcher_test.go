@@ -22,9 +22,10 @@ func TestStitchImages(t *testing.T) {
 	img2 := createTestImage(100, 100)
 	images := []image.Image{img1, img2}
 
-	// Stitch with 10px whitespace, max width 250px
-	// Each image becomes: 100 + 20 = 120px wide
+	// Stitch with 10px horizontal whitespace, max width 250px
+	// Each image becomes: 100 + 20 = 120px wide (horizontal padding)
 	// Two images = 240px, fits in 250px row
+	// Height is just the image height (100) since vertical padding is handled by cutter
 	result, rows, err := StitchImages(images, 10, 250, 100)
 	if err != nil {
 		t.Fatalf("StitchImages failed: %v", err)
@@ -32,12 +33,12 @@ func TestStitchImages(t *testing.T) {
 
 	bounds := result.Bounds()
 	// Width: 100 + 10 + 10 + 100 + 10 + 10 = 240
-	// Height: 100 + 10 + 10 = 120
+	// Height: 100 (just image height, vertical padding handled separately)
 	if bounds.Dx() != 240 {
 		t.Errorf("width = %d, want 240", bounds.Dx())
 	}
-	if bounds.Dy() != 120 {
-		t.Errorf("height = %d, want 120", bounds.Dy())
+	if bounds.Dy() != 100 {
+		t.Errorf("height = %d, want 100", bounds.Dy())
 	}
 	if len(rows) != 1 {
 		t.Errorf("rows = %d, want 1", len(rows))
@@ -52,9 +53,10 @@ func TestStitchImagesMultiRow(t *testing.T) {
 		createTestImage(100, 100),
 	}
 
-	// Stitch with 10px whitespace, max width 250px
+	// Stitch with 10px horizontal whitespace, max width 250px
 	// Row 1: images 1+2 = 240px (fits)
 	// Row 2: image 3 = 120px
+	// Height is just image height (100) per row, vertical padding handled by cutter
 	result, rows, err := StitchImages(images, 10, 250, 100)
 	if err != nil {
 		t.Fatalf("StitchImages failed: %v", err)
@@ -62,12 +64,12 @@ func TestStitchImagesMultiRow(t *testing.T) {
 
 	bounds := result.Bounds()
 	// Width: 240 (max row)
-	// Height: 120 + 120 = 240 (two rows)
+	// Height: 100 + 100 = 200 (two rows, no vertical padding in stitcher)
 	if bounds.Dx() != 240 {
 		t.Errorf("width = %d, want 240", bounds.Dx())
 	}
-	if bounds.Dy() != 240 {
-		t.Errorf("height = %d, want 240", bounds.Dy())
+	if bounds.Dy() != 200 {
+		t.Errorf("height = %d, want 200", bounds.Dy())
 	}
 	if len(rows) != 2 {
 		t.Errorf("rows = %d, want 2", len(rows))

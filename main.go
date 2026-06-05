@@ -15,26 +15,29 @@ import (
 )
 
 const (
-	DefaultWhitespace = 10
-	DefaultMaxWidth   = 21600
-	DefaultTargetSize = 1080
-	DefaultQuality    = 90
+	DefaultWhitespaceV = 20 // Vertical (top/bottom)
+	DefaultWhitespaceH = 10 // Horizontal (left/right)
+	DefaultMaxWidth      = 21600
+	DefaultTargetSize    = 1080
+	DefaultQuality       = 90
 )
 
 type Config struct {
-	Input      string
-	Output     string
-	Whitespace int
-	MaxWidth   int
-	TargetSize int
-	Quality    int
+	Input       string
+	Output      string
+	WhitespaceV int // Vertical padding (top/bottom)
+	WhitespaceH int // Horizontal padding (left/right)
+	MaxWidth    int
+	TargetSize  int
+	Quality     int
 }
 
 func main() {
 	var cfg Config
 	flag.StringVar(&cfg.Input, "input", "", "Directory containing source images (required)")
 	flag.StringVar(&cfg.Output, "output", "./export", "Directory for 1080x1080 exports")
-	flag.IntVar(&cfg.Whitespace, "whitespace", DefaultWhitespace, "Padding in pixels around each image")
+	flag.IntVar(&cfg.WhitespaceV, "whitespace-v", DefaultWhitespaceV, "Vertical padding in pixels (top/bottom)")
+	flag.IntVar(&cfg.WhitespaceH, "whitespace-h", DefaultWhitespaceH, "Horizontal padding in pixels (left/right)")
 	flag.IntVar(&cfg.MaxWidth, "max-width", DefaultMaxWidth, "Maximum width of stitched canvas")
 	flag.IntVar(&cfg.TargetSize, "target-size", DefaultTargetSize, "Size of output squares")
 	flag.IntVar(&cfg.Quality, "quality", DefaultQuality, "JPEG quality (1-100)")
@@ -76,7 +79,7 @@ func main() {
 
 	// Step 3: Resize images
 	fmt.Println("Resizing images...")
-	targetHeight := cfg.TargetSize - (cfg.Whitespace * 2)
+	targetHeight := cfg.TargetSize - (cfg.WhitespaceV * 2)
 	resized := make([]image.Image, len(images))
 	for i, img := range images {
 		resized[i] = resizer.ResizeToHeight(img, targetHeight)
@@ -84,7 +87,7 @@ func main() {
 
 	// Step 4: Stitch images (get row info)
 	fmt.Println("Stitching images...")
-	_, rows, err := stitcher.StitchImages(resized, cfg.Whitespace, cfg.MaxWidth, targetHeight)
+	_, rows, err := stitcher.StitchImages(resized, cfg.WhitespaceH, cfg.MaxWidth, targetHeight)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error stitching images: %v\n", err)
 		os.Exit(1)
@@ -96,7 +99,7 @@ func main() {
 		Canvas: nil,
 		Rows:   rows,
 	}
-	tiles, err := cutter.AdjustAndCut(result, cfg.Whitespace, cfg.TargetSize)
+	tiles, err := cutter.AdjustAndCut(result, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error cutting tiles: %v\n", err)
 		os.Exit(1)
