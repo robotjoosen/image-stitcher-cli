@@ -105,6 +105,10 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 			if yPos < whitespaceV {
 				yPos = whitespaceV
 			}
+			// Ensure image doesn't extend beyond tile bottom (preserve bottom padding)
+			if yPos+imgHeight > tileSize-whitespaceV {
+				yPos = tileSize - whitespaceV - imgHeight
+			}
 
 			// Draw the image at current position
 			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
