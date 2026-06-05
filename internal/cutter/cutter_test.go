@@ -82,15 +82,28 @@ func TestAdjustAndCut(t *testing.T) {
 	}
 }
 
-func TestCropImageWidth(t *testing.T) {
+func TestResizeImageWidth_Crop(t *testing.T) {
 	img := createTestImage(100, 50, color.RGBA{255, 0, 0, 255})
 
-	cropped := cropImageWidth(img, 80)
+	cropped := resizeImageWidth(img, 80)
 	if cropped.Bounds().Dx() != 80 {
 		t.Errorf("width = %d, want 80", cropped.Bounds().Dx())
 	}
 	if cropped.Bounds().Dy() != 50 {
 		t.Errorf("height = %d, want 50", cropped.Bounds().Dy())
+	}
+}
+
+func TestResizeImageWidth_Upscale(t *testing.T) {
+	img := createTestImage(100, 50, color.RGBA{255, 0, 0, 255})
+
+	upscaled := resizeImageWidth(img, 150)
+	if upscaled.Bounds().Dx() != 150 {
+		t.Errorf("width = %d, want 150", upscaled.Bounds().Dx())
+	}
+	// Height should scale proportionally: 50 * 150 / 100 = 75
+	if upscaled.Bounds().Dy() != 75 {
+		t.Errorf("height = %d, want 75", upscaled.Bounds().Dy())
 	}
 }
 
@@ -100,9 +113,14 @@ func TestAdjustRowImages(t *testing.T) {
 	// Padding 20 per image: 80
 	// Total: 380
 	// Target: 360 (needs to reduce by 20)
-	// Widest 30% = 2 images (100, 100)
-	// Total widest: 200
-	// Each 100-width image loses: (20 * 100) / 200 = 10 pixels
+	// New algorithm: scale ALL images proportionally
+	// Available for images: 360 - 80 = 280
+	// Scale factor: 280 / 300 = 0.9333
+	// Image 0: 100 * 0.9333 = 93.33 -> 93
+	// Image 1: 100 * 0.9333 = 93.33 -> 93
+	// Image 2: 50 * 0.9333 = 46.67 -> 47
+	// Image 3: 50 * 0.9333 = 46.67 -> 47
+	// Remaining: 280 - (93+93+47+47) = 280 - 280 = 0
 
 	images := []image.Image{
 		createTestImage(100, 50, color.RGBA{255, 0, 0, 255}),
@@ -113,18 +131,19 @@ func TestAdjustRowImages(t *testing.T) {
 
 	adjusted := adjustRowImages(images, 360, 20)
 
-	// Check that widest images were cropped
-	if adjusted[0].Bounds().Dx() != 90 {
-		t.Errorf("first image width = %d, want 90", adjusted[0].Bounds().Dx())
+	// All images should be scaled proportionally
+	// 100px images -> 94px (100 * 0.9333 = 93.33 -> rounds to 93, then gets 1 extra pixel from distribution)
+	// 50px images -> 46px (50 * 0.9333 = 46.67 -> rounds to 46)
+	if adjusted[0].Bounds().Dx() != 94 {
+		t.Errorf("first image width = %d, want 94", adjusted[0].Bounds().Dx())
 	}
-	if adjusted[1].Bounds().Dx() != 90 {
-		t.Errorf("second image width = %d, want 90", adjusted[1].Bounds().Dx())
+	if adjusted[1].Bounds().Dx() != 94 {
+		t.Errorf("second image width = %d, want 94", adjusted[1].Bounds().Dx())
 	}
-	// These should remain unchanged
-	if adjusted[2].Bounds().Dx() != 50 {
-		t.Errorf("third image width = %d, want 50", adjusted[2].Bounds().Dx())
+	if adjusted[2].Bounds().Dx() != 46 {
+		t.Errorf("third image width = %d, want 46", adjusted[2].Bounds().Dx())
 	}
-	if adjusted[3].Bounds().Dx() != 50 {
-		t.Errorf("fourth image width = %d, want 50", adjusted[3].Bounds().Dx())
+	if adjusted[3].Bounds().Dx() != 46 {
+		t.Errorf("fourth image width = %d, want 46", adjusted[3].Bounds().Dx())
 	}
 }
