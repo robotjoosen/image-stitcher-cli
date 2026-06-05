@@ -1,9 +1,9 @@
 package cutter
 
 import (
+	"fmt"
 	"image"
 	"image/draw"
-	"sort"
 
 	"image-stitcher/internal/stitcher"
 )
@@ -52,15 +52,34 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 	var allTiles []image.Image
 
 	// Process each row independently
-	for _, row := range result.Rows {
+	for rowIdx, row := range result.Rows {
 		// Calculate target width for this row (nearest multiple of tileSize)
 		targetWidth := ((row.TotalWidth + tileSize - 1) / tileSize) * tileSize
 		if targetWidth == 0 {
 			targetWidth = tileSize
 		}
 
+		// Calculate content width
+		contentWidth := 0
+		for _, img := range row.Images {
+			contentWidth += img.Bounds().Dx()
+		}
+		totalPadding := len(row.Images) * padding
+
+		fmt.Printf("Row %d: images=%d, row.TotalWidth=%d, contentWidth=%d, padding=%d, targetWidth=%d\n",
+			rowIdx, len(row.Images), row.TotalWidth, contentWidth, totalPadding, targetWidth)
+
 		// Adjust images in this row to fit the target width
 		adjustedImages := adjustRowImages(row.Images, targetWidth, padding)
+
+		// Check adjusted width
+		adjustedContentWidth := 0
+		for _, img := range adjustedImages {
+			adjustedContentWidth += img.Bounds().Dx()
+		}
+		adjustedTotalWidth := adjustedContentWidth + totalPadding
+		fmt.Printf("  After adjustment: contentWidth=%d, total+padding=%d (target=%d)\n",
+			adjustedContentWidth, adjustedTotalWidth, targetWidth)
 
 		// Create a canvas just for this row
 		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
@@ -72,8 +91,8 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 		}
 
 		// Draw images onto row canvas
-		// Start with whitespace on the left
-		xOffset := whitespace
+		// Position images so whitespace is uniform: whitespace on left, image, whitespace, image, ...
+		xPos := whitespace
 
 		for _, img := range adjustedImages {
 			bounds := img.Bounds()
@@ -84,9 +103,12 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 				yPos = whitespace
 			}
 
-			draw.Draw(rowCanvas, image.Rect(xOffset, yPos, xOffset+bounds.Dx(), yPos+bounds.Dy()),
+			// Draw the image at current position
+			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
 				img, bounds.Min, draw.Over)
-			xOffset += bounds.Dx() + padding
+
+			// Move to next position (add image width + full padding)
+			xPos += bounds.Dx() + padding
 		}
 
 		// Cut this row into tiles and append to result
@@ -100,7 +122,8 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 	return allTiles, nil
 }
 
-// adjustRowImages crops the widest 30% of images proportionally
+// adjustRowImages scales ALL images proportionally to fit targetWidth exactly
+// This ensures white space is uniform across all tiles
 func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Image {
 	if len(images) == 0 {
 		return images
@@ -113,80 +136,83 @@ func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Ima
 	}
 
 	totalPadding := len(images) * padding
-	currentTotal := contentWidth + totalPadding
+	availableForImages := targetWidth - totalPadding
 
-	if currentTotal <= targetWidth {
-		return images
-	}
+	// Always scale images so they fill the target width exactly
+	// This ensures no excess white space at the end
+	scaleFactor := float64(availableForImages) / float64(contentWidth)
 
-	// Need to reduce width
-	excess := currentTotal - targetWidth
+	fmt.Printf("    adjustRowImages: contentWidth=%d, available=%d, scaleFactor=%.4f\n",
+		contentWidth, availableForImages, scaleFactor)
 
-	// Create slice for sorting
-	type imgInfo struct {
-		img   image.Image
-		width int
-		index int
-	}
-
-	infos := make([]imgInfo, len(images))
-	for i, img := range images {
-		infos[i] = imgInfo{img: img, width: img.Bounds().Dx(), index: i}
-	}
-
-	// Sort by width descending
-	sort.Slice(infos, func(i, j int) bool {
-		return infos[i].width > infos[j].width
-	})
-
-	// Select widest 30% (ceiling division)
-	numToAdjust := (len(images)*30 + 99) / 100
-	if numToAdjust == 0 {
-		numToAdjust = 1
-	}
-
-	// Calculate total width of images to adjust
-	widestTotal := 0
-	for i := 0; i < numToAdjust && i < len(infos); i++ {
-		widestTotal += infos[i].width
-	}
-
-	// Calculate crop amount for each
 	result := make([]image.Image, len(images))
-	for i := 0; i < numToAdjust && i < len(infos); i++ {
-		info := infos[i]
-		// Proportional crop
-		cropAmount := (excess * info.width) / widestTotal
-		newWidth := info.width - cropAmount
+	totalNewWidth := 0
+	newWidths := make([]int, len(images))
+
+	// First pass: calculate target widths
+	for i, img := range images {
+		origWidth := img.Bounds().Dx()
+		newWidth := int(float64(origWidth) * scaleFactor)
 		if newWidth < 1 {
 			newWidth = 1
 		}
-		result[info.index] = cropImageWidth(info.img, newWidth)
+		newWidths[i] = newWidth
+		totalNewWidth += newWidth
 	}
 
-	// Copy unaffected images
-	for i := numToAdjust; i < len(infos); i++ {
-		result[infos[i].index] = infos[i].img
+	// Distribute remaining pixels to reach exact target
+	remaining := availableForImages - totalNewWidth
+	for remaining > 0 {
+		// Add 1 pixel to each image until we've distributed all remaining pixels
+		for i := 0; i < len(newWidths) && remaining > 0; i++ {
+			newWidths[i]++
+			remaining--
+		}
 	}
+
+	// Second pass: resize images
+	for i, img := range images {
+		result[i] = resizeImageWidth(img, newWidths[i])
+		fmt.Printf("      image %d: %d -> %d\n", i, img.Bounds().Dx(), newWidths[i])
+	}
+	fmt.Printf("    Total new width: %d (target: %d)\n", availableForImages-remaining, availableForImages)
 
 	return result
 }
 
-// cropImageWidth crops an image to a specific width (centered)
-func cropImageWidth(img image.Image, newWidth int) image.Image {
+// resizeImageWidth resizes an image to a specific width (centered crop or upscale)
+func resizeImageWidth(img image.Image, newWidth int) image.Image {
 	bounds := img.Bounds()
 	height := bounds.Dy()
 	oldWidth := bounds.Dx()
 
-	if newWidth >= oldWidth {
+	if newWidth == oldWidth {
 		return img
 	}
 
-	// Calculate start x to center the crop
-	startX := (oldWidth - newWidth) / 2
+	if newWidth < oldWidth {
+		// Crop down - take center portion
+		startX := (oldWidth - newWidth) / 2
+		cropped := image.NewRGBA(image.Rect(0, 0, newWidth, height))
+		draw.Draw(cropped, cropped.Bounds(), img, image.Point{bounds.Min.X + startX, bounds.Min.Y}, draw.Src)
+		return cropped
+	}
 
-	cropped := image.NewRGBA(image.Rect(0, 0, newWidth, height))
-	draw.Draw(cropped, cropped.Bounds(), img, image.Point{bounds.Min.X + startX, bounds.Min.Y}, draw.Src)
+	// Scale up - resize using simple nearest neighbor
+	newHeight := height * newWidth / oldWidth
+	scaled := image.NewRGBA(image.Rect(0, 0, newWidth, newHeight))
 
-	return cropped
+	// Simple nearest neighbor scaling
+	xRatio := float64(oldWidth) / float64(newWidth)
+	yRatio := float64(height) / float64(newHeight)
+
+	for y := 0; y < newHeight; y++ {
+		for x := 0; x < newWidth; x++ {
+			srcX := int(float64(x) * xRatio)
+			srcY := int(float64(y) * yRatio)
+			scaled.Set(x, y, img.At(bounds.Min.X+srcX, bounds.Min.Y+srcY))
+		}
+	}
+
+	return scaled
 }
