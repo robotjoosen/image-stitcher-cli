@@ -1,0 +1,32 @@
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Build artifacts
+image-stitcher
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test output directories
+test_output/
+export/
+
+# Go specific
+*.test
+*.out
+/vendor/
+
+# Temporary files
+*.tmp
+*.temp
+*.log
