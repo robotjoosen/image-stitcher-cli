@@ -72,7 +72,9 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespace, tileSize int) ([]im
 		}
 
 		// Draw images onto row canvas
+		// Start with whitespace on the left
 		xOffset := whitespace
+
 		for _, img := range adjustedImages {
 			bounds := img.Bounds()
 			// Center image vertically in the tile-sized row
