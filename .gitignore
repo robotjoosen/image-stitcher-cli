@@ -17,6 +17,9 @@ image-stitcher
 *.so
 *.dylib
 
+# Source photos
+images/
+
 # Test output directories
 test_output/
 export/
