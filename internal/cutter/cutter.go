@@ -64,7 +64,7 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 		// Total horizontal spacing = whitespaceH * (numImages + 1)
 		numImages := len(row.Images)
 		totalHSpacing := whitespaceH * (numImages + 1)
-		adjustedImages := adjustRowImages(row.Images, targetWidth, totalHSpacing)
+		adjustedImages := adjustRowImages(row.Images, targetWidth, totalHSpacing, tileSize, vPadding)
 
 		// Create a canvas just for this row
 		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
@@ -85,13 +85,12 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 			imgHeight := bounds.Dy()
 			// yPos calculation: whitespaceV + (remaining space - imgHeight) / 2
 			yPos := whitespaceV + (tileSize-vPadding-imgHeight)/2
+			// Always ensure top padding is respected
 			if yPos < whitespaceV {
 				yPos = whitespaceV
 			}
-			// Ensure image doesn't extend beyond tile bottom (preserve bottom padding)
-			if yPos+imgHeight > tileSize-whitespaceV {
-				yPos = tileSize - whitespaceV - imgHeight
-			}
+			// If image is too tall to fit with both paddings, prioritize top padding
+			// and let it extend toward bottom (crop if necessary)
 
 			// Draw the image at current position
 			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
@@ -114,7 +113,7 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 
 // adjustRowImages scales ALL images proportionally to fit targetWidth exactly
 // This ensures white space is uniform across all tiles
-func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Image {
+func adjustRowImages(images []image.Image, targetWidth, padding, tileSize, vPadding int) []image.Image {
 	if len(images) == 0 {
 		return images
 	}
@@ -159,7 +158,9 @@ func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Ima
 
 	// Second pass: resize images
 	for i, img := range images {
-		result[i] = resizeImageWidth(img, newWidths[i])
+		resized := resizeImageWidth(img, newWidths[i])
+		// Crop vertically if image is too tall for the tile with padding
+		result[i] = cropImageHeight(resized, tileSize-vPadding)
 	}
 
 	return result
@@ -200,4 +201,21 @@ func resizeImageWidth(img image.Image, newWidth int) image.Image {
 	}
 
 	return scaled
+}
+
+// cropImageHeight crops an image vertically if it exceeds maxHeight
+func cropImageHeight(img image.Image, maxHeight int) image.Image {
+	bounds := img.Bounds()
+	width := bounds.Dx()
+	height := bounds.Dy()
+
+	if height <= maxHeight {
+		return img
+	}
+
+	// Crop from center
+	startY := (height - maxHeight) / 2
+	cropped := image.NewRGBA(image.Rect(0, 0, width, maxHeight))
+	draw.Draw(cropped, cropped.Bounds(), img, image.Point{bounds.Min.X, bounds.Min.Y + startY}, draw.Src)
+	return cropped
 }

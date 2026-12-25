@@ -134,7 +134,7 @@ func TestAdjustRowImages(t *testing.T) {
 	// Available for images = 360 - 100 = 260
 	// Scale factor: 260 / 300 = 0.8667
 	// First pass: 87 + 87 + 43 + 43 = 260 (exact, no distribution needed)
-	adjusted := adjustRowImages(images, 360, 100)
+	adjusted := adjustRowImages(images, 360, 100, 1080, 40)
 
 	if adjusted[0].Bounds().Dx() != 87 {
 		t.Errorf("first image width = %d, want 87", adjusted[0].Bounds().Dx())
