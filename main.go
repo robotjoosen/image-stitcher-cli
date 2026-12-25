@@ -38,7 +38,7 @@ func main() {
 	flag.StringVar(&cfg.Input, "input", "", "Directory containing source images (required)")
 	flag.StringVar(&cfg.Output, "output", "./export", "Directory for 1080x1080 exports")
 	flag.IntVar(&cfg.WhitespaceV, "whitespace-v", DefaultWhitespaceV, "Vertical padding in pixels (top/bottom)")
-	flag.IntVar(&cfg.WhitespaceH, "whitespace-h", DefaultWhitespaceH, "Horizontal padding in pixels (left/right)")
+	flag.IntVar(&cfg.WhitespaceH, "whitespace-h", DefaultWhitespaceH, "Horizontal padding in pixels (between images and at row ends)")
 	flag.IntVar(&cfg.MaxWidth, "max-width", DefaultMaxWidth, "Maximum width of stitched canvas")
 	flag.IntVar(&cfg.TargetSize, "target-size", DefaultTargetSize, "Size of output squares")
 	flag.IntVar(&cfg.Quality, "quality", DefaultQuality, "JPEG quality (1-100)")
@@ -106,20 +106,10 @@ func run(cfg Config) error {
 	}
 
 	fmt.Println("Stitching images...")
-	_, rows, err := stitcher.StitchImages(resized, cfg.WhitespaceH, cfg.MaxWidth, targetHeight)
-	if err != nil {
-		return fmt.Errorf("stitching images: %w", err)
-	}
+	rows := stitcher.GroupRows(resized, cfg.WhitespaceH, cfg.MaxWidth)
 
 	fmt.Println("Adjusting and cutting into tiles...")
-	result := &stitcher.StitchResult{
-		Canvas: nil,
-		Rows:   rows,
-	}
-	tiles, err := cutter.AdjustAndCut(result, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
-	if err != nil {
-		return fmt.Errorf("cutting tiles: %w", err)
-	}
+	tiles := cutter.CutRows(rows, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
 	fmt.Printf("Created %d tiles\n", len(tiles))
 
 	fmt.Printf("Exporting to %s...\n", cfg.Output)

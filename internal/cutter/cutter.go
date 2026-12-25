@@ -7,146 +7,61 @@ import (
 	"image-stitcher/internal/stitcher"
 )
 
-func CutIntoTiles(canvas image.Image, tileSize int) ([]image.Image, error) {
-	bounds := canvas.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	tilesPerRow := width / tileSize
-	numRows := height / tileSize
-
-	if tilesPerRow == 0 {
-		tilesPerRow = 1
-	}
-	if numRows == 0 {
-		numRows = 1
-	}
-
+func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileSize int) []image.Image {
 	var tiles []image.Image
+	for _, row := range rows {
+		tilesInRow := (row.TotalWidth + tileSize - 1) / tileSize
+		canvas := image.NewRGBA(image.Rect(0, 0, tilesInRow*tileSize, tileSize))
+		draw.Draw(canvas, canvas.Bounds(), image.White, image.Point{}, draw.Src)
 
-	for row := 0; row < numRows; row++ {
-		for col := 0; col < tilesPerRow; col++ {
-			x := bounds.Min.X + col*tileSize
-			y := bounds.Min.Y + row*tileSize
-
-			tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
-			draw.Draw(tile, tile.Bounds(), canvas, image.Point{x, y}, draw.Src)
-			tiles = append(tiles, tile)
-		}
-	}
-
-	return tiles, nil
-}
-
-func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileSize int) ([]image.Image, error) {
-	if len(result.Rows) == 0 {
-		return []image.Image{}, nil
-	}
-
-	vPadding := whitespaceV * 2
-	var allTiles []image.Image
-
-	for _, row := range result.Rows {
-		targetWidth := ((row.TotalWidth + tileSize - 1) / tileSize) * tileSize
-		if targetWidth == 0 {
-			targetWidth = tileSize
-		}
-
-		numImages := len(row.Images)
-		totalHSpacing := whitespaceH * (numImages + 1)
-		adjustedImages := adjustRowImages(row.Images, targetWidth, totalHSpacing, tileSize, vPadding)
-
-		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
-		for y := 0; y < tileSize; y++ {
-			for x := 0; x < targetWidth; x++ {
-				rowCanvas.Set(x, y, image.White)
-			}
-		}
-
-		xPos := whitespaceH
-
-		for _, img := range adjustedImages {
+		x := whitespaceH
+		for _, img := range widenToFill(row, canvas.Bounds().Dx()) {
 			bounds := img.Bounds()
-			imgHeight := bounds.Dy()
-			yPos := whitespaceV + (tileSize-vPadding-imgHeight)/2
-			if yPos < whitespaceV {
-				yPos = whitespaceV
-			}
-
-			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
-				img, bounds.Min, draw.Over)
-
-			xPos += bounds.Dx() + whitespaceH
+			slot := image.Rect(x, whitespaceV, x+bounds.Dx(), tileSize-whitespaceV)
+			cropTop := (bounds.Dy() - slot.Dy()) / 2
+			draw.Draw(canvas, slot, img, bounds.Min.Add(image.Pt(0, cropTop)), draw.Over)
+			x += bounds.Dx() + whitespaceH
 		}
 
-		rowTiles, err := CutIntoTiles(rowCanvas, tileSize)
-		if err != nil {
-			return nil, err
+		for i := range tilesInRow {
+			tile := image.Rect(i*tileSize, 0, (i+1)*tileSize, tileSize)
+			tiles = append(tiles, canvas.SubImage(tile))
 		}
-		allTiles = append(allTiles, rowTiles...)
 	}
-
-	return allTiles, nil
+	return tiles
 }
 
-func adjustRowImages(images []image.Image, targetWidth, totalHSpacing, tileSize, vPadding int) []image.Image {
-	if len(images) == 0 {
-		return images
-	}
-
+func widenToFill(row stitcher.Row, targetWidth int) []image.Image {
 	contentWidth := 0
-	for _, img := range images {
+	for _, img := range row.Images {
 		contentWidth += img.Bounds().Dx()
 	}
+	available := contentWidth + targetWidth - row.TotalWidth
 
-	availableForImages := targetWidth - totalHSpacing
-
-	scaleFactor := float64(availableForImages) / float64(contentWidth)
-
-	result := make([]image.Image, len(images))
-	totalNewWidth := 0
-	newWidths := make([]int, len(images))
-
-	for i, img := range images {
-		origWidth := img.Bounds().Dx()
-		newWidth := int(float64(origWidth) * scaleFactor)
-		if newWidth < 1 {
-			newWidth = 1
-		}
-		newWidths[i] = newWidth
-		totalNewWidth += newWidth
+	widths := make([]int, len(row.Images))
+	remaining := available
+	for i, img := range row.Images {
+		widths[i] = img.Bounds().Dx() * available / contentWidth
+		remaining -= widths[i]
+	}
+	for i := range remaining {
+		widths[i]++
 	}
 
-	remaining := availableForImages - totalNewWidth
-	for remaining > 0 {
-		for i := 0; i < len(newWidths) && remaining > 0; i++ {
-			newWidths[i]++
-			remaining--
-		}
+	widened := make([]image.Image, len(row.Images))
+	for i, img := range row.Images {
+		widened[i] = scaleToWidth(img, widths[i])
 	}
-
-	for i, img := range images {
-		resized := resizeImageWidth(img, newWidths[i])
-		result[i] = cropImageHeight(resized, tileSize-vPadding)
-	}
-
-	return result
+	return widened
 }
 
-func resizeImageWidth(img image.Image, newWidth int) image.Image {
+func scaleToWidth(img image.Image, newWidth int) image.Image {
 	bounds := img.Bounds()
 	height := bounds.Dy()
 	oldWidth := bounds.Dx()
 
 	if newWidth == oldWidth {
 		return img
-	}
-
-	if newWidth < oldWidth {
-		startX := (oldWidth - newWidth) / 2
-		cropped := image.NewRGBA(image.Rect(0, 0, newWidth, height))
-		draw.Draw(cropped, cropped.Bounds(), img, image.Point{bounds.Min.X + startX, bounds.Min.Y}, draw.Src)
-		return cropped
 	}
 
 	newHeight := height * newWidth / oldWidth
@@ -164,19 +79,4 @@ func resizeImageWidth(img image.Image, newWidth int) image.Image {
 	}
 
 	return scaled
-}
-
-func cropImageHeight(img image.Image, maxHeight int) image.Image {
-	bounds := img.Bounds()
-	width := bounds.Dx()
-	height := bounds.Dy()
-
-	if height <= maxHeight {
-		return img
-	}
-
-	startY := (height - maxHeight) / 2
-	cropped := image.NewRGBA(image.Rect(0, 0, width, maxHeight))
-	draw.Draw(cropped, cropped.Bounds(), img, image.Point{bounds.Min.X, bounds.Min.Y + startY}, draw.Src)
-	return cropped
 }
