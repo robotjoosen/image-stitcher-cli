@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 
+	"image-stitcher/internal/layout"
 	"image-stitcher/internal/resizer"
 	"image-stitcher/internal/stitcher"
 )
@@ -34,43 +35,29 @@ func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileWidth, tileHeigh
 
 func SingleTile(img image.Image, whitespaceH, whitespaceV, tileWidth, tileHeight int) image.Image {
 	bounds := img.Bounds()
-	maxWidth, maxHeight := tileWidth-2*whitespaceH, tileHeight-2*whitespaceV
-	width, height := maxWidth, max(1, bounds.Dy()*maxWidth/bounds.Dx())
-	if height > maxHeight {
-		width, height = max(1, bounds.Dx()*maxHeight/bounds.Dy()), maxHeight
-	}
+	width, height, x, y := layout.Single(bounds.Dx(), bounds.Dy(), whitespaceH, whitespaceV, tileWidth, tileHeight)
 
 	tile := image.NewRGBA(image.Rect(0, 0, tileWidth, tileHeight))
 	draw.Draw(tile, tile.Bounds(), image.White, image.Point{}, draw.Src)
-	corner := image.Pt((tileWidth-width)/2, (tileHeight-height)/2)
+	corner := image.Pt(x, y)
 	slot := image.Rectangle{Min: corner, Max: corner.Add(image.Pt(width, height))}
 	draw.Draw(tile, slot, resizer.Scale(img, width, height), image.Point{}, draw.Over)
 	return tile
 }
 
 func widenToFill(row stitcher.Row, spare int) []image.Image {
-	content := 0
-	for _, img := range row.Images {
-		content += img.Bounds().Dx()
-	}
-	available := content + spare
-
-	widths := make([]int, len(row.Images))
-	remaining := available
+	old := make([]int, len(row.Images))
 	for i, img := range row.Images {
-		widths[i] = img.Bounds().Dx() * available / content
-		remaining -= widths[i]
+		old[i] = img.Bounds().Dx()
 	}
-	for i := range remaining {
-		widths[i]++
-	}
+	widths := layout.Fill(old, spare)
 
 	widened := make([]image.Image, len(row.Images))
 	for i, img := range row.Images {
 		bounds := img.Bounds()
 		widened[i] = img
 		if widths[i] != bounds.Dx() {
-			widened[i] = resizer.Scale(img, widths[i], bounds.Dy()*widths[i]/bounds.Dx())
+			widened[i] = resizer.Scale(img, widths[i], layout.ScaledHeight(bounds.Dy(), bounds.Dx(), widths[i]))
 		}
 	}
 	return widened

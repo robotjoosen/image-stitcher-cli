@@ -1,6 +1,10 @@
 package stitcher
 
-import "image"
+import (
+	"image"
+
+	"image-stitcher/internal/layout"
+)
 
 type Row struct {
 	Images     []image.Image
@@ -8,15 +12,13 @@ type Row struct {
 }
 
 func GroupRows(images []image.Image, whitespaceH, maxWidth int) []Row {
+	widths := make([]int, len(images))
+	for i, img := range images {
+		widths[i] = img.Bounds().Dx()
+	}
 	var rows []Row
-	for _, img := range images {
-		width := img.Bounds().Dx() + whitespaceH
-		if len(rows) == 0 || rows[len(rows)-1].TotalWidth-whitespaceH+width > maxWidth {
-			rows = append(rows, Row{TotalWidth: whitespaceH})
-		}
-		row := &rows[len(rows)-1]
-		row.Images = append(row.Images, img)
-		row.TotalWidth += width
+	for _, r := range layout.Rows(widths, whitespaceH, maxWidth) {
+		rows = append(rows, Row{Images: images[r[0]:r[1]], TotalWidth: layout.RowTotal(widths[r[0]:r[1]], whitespaceH)})
 	}
 	return rows
 }

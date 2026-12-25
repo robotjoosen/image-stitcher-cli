@@ -3,6 +3,8 @@ package resizer
 import (
 	"image"
 
+	"image-stitcher/internal/layout"
+
 	"golang.org/x/image/draw"
 )
 
@@ -19,13 +21,7 @@ func ResizeToHeight(img image.Image, targetHeight int) image.Image {
 		return image.NewRGBA(image.Rect(0, 0, 0, targetHeight))
 	}
 
-	newWidth := (origWidth * targetHeight) / origHeight
-
-	if newWidth == 0 {
-		newWidth = 1
-	}
-
-	return Scale(img, newWidth, targetHeight)
+	return Scale(img, layout.ScaledWidth(origWidth, origHeight, targetHeight), targetHeight)
 }
 
 func Scale(img image.Image, width, height int) image.Image {

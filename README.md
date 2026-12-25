@@ -63,6 +63,7 @@ For other systems, see [Building](#building).
 | `--target-size` | `1080` | Width of a tile in pixels |
 | `--ratio` | `square` | Shape of a tile: `square` (1:1), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). The height follows from the width and is rounded up when it is not whole: 1080 wide in `landscape` is 566 high |
 | `--quality` | `90` | JPEG quality (1-100) |
+| `--analyse` | (off) | Photo sizes, like `6000x4000,4000x6000`. Prints the plan as JSON and makes nothing, see [Analyse](#analyse) |
 
 ## Modes
 
@@ -75,6 +76,28 @@ For other systems, see [Building](#building).
 ./image-stitcher --input ./photos --output ./tiles --whitespace-v 30 --whitespace-h 15 --quality 95
 ./image-stitcher --input ./photos --output ./singles --mode single --whitespace-v 60 --whitespace-h 60
 ```
+
+## Analyse
+
+`--analyse` takes the sizes of the photos, in order, and prints how many tiles they take and where each photo lands, as JSON. It reads no photos and writes no files, so it answers at once. `--input`, `--output` and `--quality` are ignored. The layout options (`--mode`, `--ratio`, `--target-size`, `--whitespace-h`, `--whitespace-v`, `--max-width`) work as in a run, and a run gives exactly this plan.
+
+```bash
+./image-stitcher --analyse 6000x4000,4000x6000 --ratio portrait --max-width 0
+```
+
+```json
+{
+  "tile_width": 1080,
+  "tile_height": 1350,
+  "tiles": 3,
+  "photos": [
+    { "x": 20, "y": 20, "width": 2202, "height": 1310, "crop_top": 79, "crop_bottom": 79 },
+    { "x": 2242, "y": 20, "width": 978, "height": 1310, "crop_top": 78, "crop_bottom": 79 }
+  ]
+}
+```
+
+`x`, `y`, `width` and `height` are in pixels on the strip of all tiles side by side; cuts fall at every multiple of `tile_width`. `crop_top` and `crop_bottom` are the pixels cut off at the scaled size. The format is in [docs/plan.schema.json](docs/plan.schema.json).
 
 ## How It Works
 
