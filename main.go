@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -49,29 +50,52 @@ func main() {
 		os.Exit(1)
 	}
 
-	if cfg.Quality < 1 || cfg.Quality > 100 {
-		fmt.Fprintln(os.Stderr, "Error: --quality must be between 1 and 100")
+	if err := run(cfg); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
+	}
+}
+
+func (c Config) validate() error {
+	switch {
+	case c.Quality < 1 || c.Quality > 100:
+		return errors.New("--quality must be between 1 and 100")
+	case c.TargetSize < 1:
+		return errors.New("--target-size must be at least 1")
+	case c.MaxWidth < 1:
+		return errors.New("--max-width must be at least 1")
+	case c.WhitespaceV < 0 || c.WhitespaceH < 0:
+		return errors.New("--whitespace-v and --whitespace-h must not be negative")
+	case c.WhitespaceV*2 >= c.TargetSize:
+		return errors.New("--whitespace-v must be less than half of --target-size")
+	}
+	return nil
+}
+
+func run(cfg Config) error {
+	if err := cfg.validate(); err != nil {
+		return err
+	}
+	if err := exporter.EnsureNoTiles(cfg.Output); err != nil {
+		return err
 	}
 
 	fmt.Printf("Scanning %s for images...\n", cfg.Input)
 	paths, err := scanner.ScanDirectory(cfg.Input)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error scanning directory: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("scanning directory: %w", err)
 	}
 	fmt.Printf("Found %d images\n", len(paths))
 
 	if len(paths) == 0 {
 		fmt.Println("No images found")
-		os.Exit(0)
+		return nil
 	}
 
 	fmt.Println("Loading images...")
 	images, err := loader.LoadImages(paths)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading images: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("loading images: %w", err)
 	}
 
 	fmt.Println("Resizing images...")
@@ -84,8 +108,7 @@ func main() {
 	fmt.Println("Stitching images...")
 	_, rows, err := stitcher.StitchImages(resized, cfg.WhitespaceH, cfg.MaxWidth, targetHeight)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error stitching images: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("stitching images: %w", err)
 	}
 
 	fmt.Println("Adjusting and cutting into tiles...")
@@ -95,16 +118,15 @@ func main() {
 	}
 	tiles, err := cutter.AdjustAndCut(result, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error cutting tiles: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("cutting tiles: %w", err)
 	}
 	fmt.Printf("Created %d tiles\n", len(tiles))
 
 	fmt.Printf("Exporting to %s...\n", cfg.Output)
 	if err := exporter.ExportMultipleJPEG(tiles, cfg.Output, cfg.Quality); err != nil {
-		fmt.Fprintf(os.Stderr, "Error exporting: %v\n", err)
-		os.Exit(1)
+		return fmt.Errorf("exporting: %w", err)
 	}
 
 	fmt.Println("Done!")
+	return nil
 }

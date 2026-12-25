@@ -1,0 +1,144 @@
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func testConfig(t *testing.T) Config {
+	t.Helper()
+	return Config{
+		Input:       t.TempDir(),
+		Output:      filepath.Join(t.TempDir(), "out"),
+		WhitespaceV: 4,
+		WhitespaceH: 4,
+		MaxWidth:    400,
+		TargetSize:  100,
+		Quality:     90,
+	}
+}
+
+func writePNG(t *testing.T, path string, width, height int, fill color.Color) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), image.NewUniform(fill), image.Point{}, draw.Src)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeInputs(t *testing.T, dir string) {
+	t.Helper()
+	writePNG(t, filepath.Join(dir, "a.png"), 300, 200, color.RGBA{200, 0, 0, 255})
+	writePNG(t, filepath.Join(dir, "b.png"), 200, 300, color.RGBA{0, 200, 0, 255})
+	writePNG(t, filepath.Join(dir, "c.png"), 300, 200, color.RGBA{0, 0, 200, 255})
+}
+
+func readDir(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[entry.Name()] = data
+	}
+	return files
+}
+
+func TestRunCurrentDirectoryAsInput(t *testing.T) {
+	cfg := testConfig(t)
+	writeInputs(t, cfg.Input)
+	t.Chdir(cfg.Input)
+	cfg.Input = "."
+
+	if err := run(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(readDir(t, cfg.Output)) == 0 {
+		t.Error("no tiles exported")
+	}
+}
+
+func TestRunRefusesOutputWithExistingTiles(t *testing.T) {
+	cfg := testConfig(t)
+	writeInputs(t, cfg.Input)
+	if err := os.MkdirAll(cfg.Output, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(cfg.Output, "export_0099.jpg")
+	if err := os.WriteFile(old, []byte("old tile"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run(cfg); err == nil {
+		t.Error("expected an error for an output directory with existing tiles")
+	}
+	if files := readDir(t, cfg.Output); len(files) != 1 || string(files["export_0099.jpg"]) != "old tile" {
+		t.Errorf("output directory was changed: %d files", len(files))
+	}
+}
+
+func TestRunRejectsInvalidOptions(t *testing.T) {
+	tests := map[string]func(*Config){
+		"zero target size":          func(c *Config) { c.TargetSize = 0 },
+		"negative target size":      func(c *Config) { c.TargetSize = -1 },
+		"zero max width":            func(c *Config) { c.MaxWidth = 0 },
+		"negative vertical space":   func(c *Config) { c.WhitespaceV = -1 },
+		"negative horizontal space": func(c *Config) { c.WhitespaceH = -1 },
+		"vertical space fills tile": func(c *Config) { c.WhitespaceV = c.TargetSize / 2 },
+		"quality below the minimum": func(c *Config) { c.Quality = 0 },
+		"quality above the maximum": func(c *Config) { c.Quality = 101 },
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			cfg := testConfig(t)
+			writeInputs(t, cfg.Input)
+			change(&cfg)
+			if err := run(cfg); err == nil {
+				t.Error("expected an error")
+			}
+		})
+	}
+}
+
+func TestRunIsDeterministic(t *testing.T) {
+	cfg := testConfig(t)
+	writeInputs(t, cfg.Input)
+
+	var first map[string][]byte
+	for i := range 5 {
+		cfg.Output = filepath.Join(t.TempDir(), "out")
+		if err := run(cfg); err != nil {
+			t.Fatal(err)
+		}
+		tiles := readDir(t, cfg.Output)
+		if i == 0 {
+			first = tiles
+			continue
+		}
+		if len(tiles) != len(first) {
+			t.Fatalf("run %d: %d tiles, want %d", i, len(tiles), len(first))
+		}
+		for name, data := range first {
+			if !bytes.Equal(tiles[name], data) {
+				t.Errorf("run %d: %s differs from the first run", i, name)
+			}
+		}
+	}
+}

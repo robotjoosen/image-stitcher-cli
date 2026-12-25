@@ -1,9 +1,11 @@
 package exporter
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -28,6 +30,22 @@ func ExportJPEG(img image.Image, path string, quality int) error {
 		return fmt.Errorf("failed to encode JPEG: %w", err)
 	}
 
+	return nil
+}
+
+func EnsureNoTiles(outputDir string) error {
+	entries, err := os.ReadDir(outputDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("failed to read output directory: %w", err)
+	}
+	for _, entry := range entries {
+		if ok, _ := filepath.Match("export_*.jpg", entry.Name()); ok {
+			return fmt.Errorf("%s already contains tiles from an earlier run (%s); remove them or choose another --output", outputDir, entry.Name())
+		}
+	}
 	return nil
 }
 
