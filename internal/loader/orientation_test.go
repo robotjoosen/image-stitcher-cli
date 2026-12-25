@@ -108,3 +108,57 @@ func TestLoadImage_RotatedJPEG(t *testing.T) {
 		t.Errorf("top = %d, bottom = %d, want black above white", top, bottom)
 	}
 }
+
+// referenceOrientation is the earlier whole-image implementation.
+func referenceOrientation(img image.Image, orientation int) *image.RGBA {
+	bounds := img.Bounds()
+	w, h := bounds.Dx(), bounds.Dy()
+	src := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(src, src.Bounds(), img, bounds.Min, draw.Src)
+	size := image.Rect(0, 0, w, h)
+	if orientation >= 5 {
+		size = image.Rect(0, 0, h, w)
+	}
+	dst := image.NewRGBA(size)
+	for y := range size.Dy() {
+		for x := range size.Dx() {
+			var sx, sy int
+			switch orientation {
+			case 2:
+				sx, sy = w-1-x, y
+			case 3:
+				sx, sy = w-1-x, h-1-y
+			case 4:
+				sx, sy = x, h-1-y
+			case 5:
+				sx, sy = y, x
+			case 6:
+				sx, sy = y, h-1-x
+			case 7:
+				sx, sy = w-1-y, h-1-x
+			case 8:
+				sx, sy = w-1-y, x
+			}
+			dst.SetRGBA(x, y, src.RGBAAt(sx, sy))
+		}
+	}
+	return dst
+}
+
+func TestApplyOrientationMatchesReference(t *testing.T) {
+	// 150x131 spans several bands; YCbCr exercises the conversion path.
+	ycc := image.NewYCbCr(image.Rect(3, 5, 153, 136), image.YCbCrSubsampleRatio420)
+	for i := range ycc.Y {
+		ycc.Y[i] = byte(i * 7)
+	}
+	for i := range ycc.Cb {
+		ycc.Cb[i], ycc.Cr[i] = byte(i*3), byte(i*5)
+	}
+	for o := 2; o <= 8; o++ {
+		got := applyOrientation(ycc, o).(*image.RGBA)
+		want := referenceOrientation(ycc, o)
+		if got.Rect != want.Rect || !bytes.Equal(got.Pix, want.Pix) {
+			t.Errorf("orientation %d differs from the reference", o)
+		}
+	}
+}

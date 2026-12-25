@@ -55,6 +55,8 @@ func tiffData(data []byte) []byte {
 	return nil
 }
 
+// applyOrientation returns the upright photo. The source is converted to RGBA
+// in bands, so no full RGBA copy of it is held next to the rotated result.
 func applyOrientation(img image.Image, orientation int) image.Image {
 	if orientation < 2 || orientation > 8 {
 		return img
@@ -62,34 +64,40 @@ func applyOrientation(img image.Image, orientation int) image.Image {
 
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
-	src := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(src, src.Bounds(), img, bounds.Min, draw.Src)
-
 	size := image.Rect(0, 0, w, h)
 	if orientation >= 5 {
 		size = image.Rect(0, 0, h, w)
 	}
 	dst := image.NewRGBA(size)
-	for y := range size.Dy() {
-		for x := range size.Dx() {
-			var sx, sy int
-			switch orientation {
-			case 2:
-				sx, sy = w-1-x, y
-			case 3:
-				sx, sy = w-1-x, h-1-y
-			case 4:
-				sx, sy = x, h-1-y
-			case 5:
-				sx, sy = y, x
-			case 6:
-				sx, sy = y, h-1-x
-			case 7:
-				sx, sy = w-1-y, h-1-x
-			case 8:
-				sx, sy = w-1-y, x
+
+	const band = 64
+	strip := image.NewRGBA(image.Rect(0, 0, w, min(band, h)))
+	for y0 := 0; y0 < h; y0 += band {
+		rows := min(band, h-y0)
+		r := image.Rect(0, 0, w, rows)
+		draw.Draw(strip, r, img, image.Pt(bounds.Min.X, bounds.Min.Y+y0), draw.Src)
+		for ry := range rows {
+			sy := y0 + ry
+			for sx := range w {
+				var x, y int
+				switch orientation {
+				case 2:
+					x, y = w-1-sx, sy
+				case 3:
+					x, y = w-1-sx, h-1-sy
+				case 4:
+					x, y = sx, h-1-sy
+				case 5:
+					x, y = sy, sx
+				case 6:
+					x, y = h-1-sy, sx
+				case 7:
+					x, y = h-1-sy, w-1-sx
+				case 8:
+					x, y = sy, w-1-sx
+				}
+				dst.SetRGBA(x, y, strip.RGBAAt(sx, ry))
 			}
-			dst.SetRGBA(x, y, src.RGBAAt(sx, sy))
 		}
 	}
 	return dst
