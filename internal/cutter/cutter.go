@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 
+	"image-stitcher/internal/resizer"
 	"image-stitcher/internal/stitcher"
 )
 
@@ -50,33 +51,11 @@ func widenToFill(row stitcher.Row, targetWidth int) []image.Image {
 
 	widened := make([]image.Image, len(row.Images))
 	for i, img := range row.Images {
-		widened[i] = scaleToWidth(img, widths[i])
-	}
-	return widened
-}
-
-func scaleToWidth(img image.Image, newWidth int) image.Image {
-	bounds := img.Bounds()
-	height := bounds.Dy()
-	oldWidth := bounds.Dx()
-
-	if newWidth == oldWidth {
-		return img
-	}
-
-	newHeight := height * newWidth / oldWidth
-	scaled := image.NewRGBA(image.Rect(0, 0, newWidth, newHeight))
-
-	xRatio := float64(oldWidth) / float64(newWidth)
-	yRatio := float64(height) / float64(newHeight)
-
-	for y := 0; y < newHeight; y++ {
-		for x := 0; x < newWidth; x++ {
-			srcX := int(float64(x) * xRatio)
-			srcY := int(float64(y) * yRatio)
-			scaled.Set(x, y, img.At(bounds.Min.X+srcX, bounds.Min.Y+srcY))
+		bounds := img.Bounds()
+		widened[i] = img
+		if widths[i] != bounds.Dx() {
+			widened[i] = resizer.Scale(img, widths[i], bounds.Dy()*widths[i]/bounds.Dx())
 		}
 	}
-
-	return scaled
+	return widened
 }

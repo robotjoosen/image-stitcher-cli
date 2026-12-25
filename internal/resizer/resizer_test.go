@@ -45,3 +45,19 @@ func TestResizeToHeight(t *testing.T) {
 		})
 	}
 }
+
+func TestScaleAveragesDetail(t *testing.T) {
+	stripes := image.NewGray(image.Rect(0, 0, 400, 400))
+	for y := range 400 {
+		for x := range 400 {
+			stripes.SetGray(x, y, color.Gray{Y: uint8(x % 2 * 255)})
+		}
+	}
+
+	scaled := Scale(stripes, 100, 100)
+
+	got := color.GrayModel.Convert(scaled.At(50, 50)).(color.Gray).Y
+	if got < 118 || got > 138 {
+		t.Errorf("fine black and white stripes became %d, want about 128", got)
+	}
+}

@@ -2,6 +2,8 @@ package resizer
 
 import (
 	"image"
+
+	"golang.org/x/image/draw"
 )
 
 func ResizeToHeight(img image.Image, targetHeight int) image.Image {
@@ -23,18 +25,11 @@ func ResizeToHeight(img image.Image, targetHeight int) image.Image {
 		newWidth = 1
 	}
 
-	newImg := image.NewRGBA(image.Rect(0, 0, newWidth, targetHeight))
+	return Scale(img, newWidth, targetHeight)
+}
 
-	xRatio := float64(origWidth) / float64(newWidth)
-	yRatio := float64(origHeight) / float64(targetHeight)
-
-	for y := 0; y < targetHeight; y++ {
-		for x := 0; x < newWidth; x++ {
-			srcX := int(float64(x) * xRatio)
-			srcY := int(float64(y) * yRatio)
-			newImg.Set(x, y, img.At(bounds.Min.X+srcX, bounds.Min.Y+srcY))
-		}
-	}
-
-	return newImg
+func Scale(img image.Image, width, height int) image.Image {
+	scaled := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.CatmullRom.Scale(scaled, scaled.Bounds(), img, img.Bounds(), draw.Src, nil)
+	return scaled
 }
