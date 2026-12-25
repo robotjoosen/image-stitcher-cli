@@ -19,7 +19,7 @@ func rowOf(widths ...int) stitcher.Row {
 func TestCutRows(t *testing.T) {
 	rows := []stitcher.Row{rowOf(500, 500, 400, 400), rowOf(1040)}
 
-	tiles := CutRows(rows, 20, 20, 1080)
+	tiles := CutRows(rows, 20, 20, 1080, 1080)
 
 	if len(tiles) != 3 {
 		t.Fatalf("tiles = %d, want 3", len(tiles))

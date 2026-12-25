@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -100,7 +101,7 @@ func TestRunRejectsInvalidOptions(t *testing.T) {
 	tests := map[string]func(*Config){
 		"zero target size":                   func(c *Config) { c.TargetSize = 0 },
 		"negative target size":               func(c *Config) { c.TargetSize = -1 },
-		"zero max width":                     func(c *Config) { c.MaxWidth = 0 },
+		"negative max width":                 func(c *Config) { c.MaxWidth = -1 },
 		"negative vertical space":            func(c *Config) { c.WhitespaceV = -1 },
 		"negative horizontal space":          func(c *Config) { c.WhitespaceH = -1 },
 		"vertical space fills tile":          func(c *Config) { c.WhitespaceV = c.TargetSize / 2 },
@@ -224,5 +225,96 @@ func TestRunSingleModePutsEachImageInItsOwnTile(t *testing.T) {
 		assertLayout(t, filepath.Join(cfg.Output, name), func(x, y int) bool {
 			return image.Pt(x, y).In(want)
 		})
+	}
+}
+
+func tileSizes(t *testing.T, dir string) map[string]image.Point {
+	t.Helper()
+	sizes := map[string]image.Point{}
+	for name, data := range readDir(t, dir) {
+		img, err := jpeg.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sizes[name] = img.Bounds().Size()
+	}
+	return sizes
+}
+
+func TestRunRatio(t *testing.T) {
+	tests := map[string]int{"": 1080, "square": 1080, "portrait": 1350, "tall": 1440, "landscape": 566, "story": 1920}
+	for ratio, height := range tests {
+		for _, mode := range []string{ModeFlow, ModeSingle} {
+			t.Run(ratio+"/"+mode, func(t *testing.T) {
+				cfg := testConfig(t)
+				cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH, cfg.MaxWidth = 1080, 20, 20, 21600
+				cfg.Ratio, cfg.Mode = ratio, mode
+				writePNG(t, filepath.Join(cfg.Input, "a.png"), 40, 60, color.Black)
+				if err := run(cfg); err != nil {
+					t.Fatal(err)
+				}
+				sizes := tileSizes(t, cfg.Output)
+				if len(sizes) == 0 {
+					t.Fatal("no tiles")
+				}
+				for name, size := range sizes {
+					if size != image.Pt(1080, height) {
+						t.Errorf("%s = %v, want 1080x%d", name, size, height)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestRunOneRow(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 1080, 20, 20
+	cfg.Ratio = "portrait"
+	cfg.MaxWidth = 0
+	for i := range 12 {
+		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 60, 40, color.Black)
+	}
+	if err := run(cfg); err != nil {
+		t.Fatal(err)
+	}
+	// 12 photos of 3:2 at height 1310 are 1965 wide each: 12*1965+13*20 = 23840 px, 23 tiles.
+	if got := len(readDir(t, cfg.Output)); got != 23 {
+		t.Errorf("tiles = %d, want 23 in one row", got)
+	}
+	cfg.MaxWidth = 21600
+	cfg.Output += "2"
+	if err := run(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(readDir(t, cfg.Output)); got <= 23 {
+		t.Errorf("with a limit tiles = %d, want a second row", got)
+	}
+}
+
+func TestRunRejectsPaddingWithoutRoom(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.TargetSize, cfg.Ratio, cfg.WhitespaceV = 1080, "portrait", 675
+	err := run(cfg)
+	if err == nil || !strings.Contains(err.Error(), "--whitespace-v") {
+		t.Fatalf("err = %v, want one naming --whitespace-v", err)
+	}
+	cfg.WhitespaceV = 674
+	if err := cfg.validate(); err != nil {
+		t.Errorf("674 should fit: %v", err)
+	}
+}
+
+func TestRunRejectsUnknownRatio(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Ratio = "panorama"
+	err := run(cfg)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, name := range []string{"square", "portrait", "tall", "landscape", "story"} {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("message %q lacks %s", err, name)
+		}
 	}
 }
