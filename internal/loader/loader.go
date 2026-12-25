@@ -7,8 +7,8 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"os"
-	"path/filepath"
-	"strings"
+
+	_ "golang.org/x/image/tiff"
 )
 
 // LoadImage loads an image from a file path
@@ -21,11 +21,6 @@ func LoadImage(path string) (image.Image, error) {
 
 	img, _, err := image.Decode(file)
 	if err != nil {
-		// For TIFF and other formats not in standard library, return helpful error
-		ext := strings.ToLower(filepath.Ext(path))
-		if ext == ".tiff" || ext == ".tif" || ext == ".webp" || ext == ".bmp" {
-			return nil, fmt.Errorf("format %s requires golang.org/x/image package: %w", ext, err)
-		}
 		return nil, fmt.Errorf("failed to decode image: %w", err)
 	}
 
