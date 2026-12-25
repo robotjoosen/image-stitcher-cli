@@ -1,16 +1,20 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"image"
+	"io"
 	"math"
 	"os"
+	"strconv"
 	"strings"
 
 	"image-stitcher/internal/cutter"
 	"image-stitcher/internal/exporter"
+	"image-stitcher/internal/layout"
 	"image-stitcher/internal/loader"
 	"image-stitcher/internal/resizer"
 	"image-stitcher/internal/scanner"
@@ -73,7 +77,19 @@ func main() {
 	flag.IntVar(&cfg.TargetSize, "target-size", DefaultTargetSize, "Width of output tiles")
 	flag.StringVar(&cfg.Ratio, "ratio", "square", "Tile shape: "+strings.Join(ratioNames, ", "))
 	flag.IntVar(&cfg.Quality, "quality", DefaultQuality, "JPEG quality (1-100)")
+	var sizes string
+	flag.StringVar(&sizes, "analyse", "", "Print the plan as JSON for photo sizes like 6000x4000,4000x6000, without making tiles")
 	flag.Parse()
+
+	analysing := false
+	flag.Visit(func(f *flag.Flag) { analysing = analysing || f.Name == "analyse" })
+	if analysing {
+		if err := analyse(cfg, sizes, os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if cfg.Input == "" {
 		fmt.Fprintln(os.Stderr, "Error: --input is required")
@@ -88,9 +104,15 @@ func main() {
 }
 
 func (c Config) validate() error {
-	switch {
-	case c.Quality < 1 || c.Quality > 100:
+	if c.Quality < 1 || c.Quality > 100 {
 		return errors.New("--quality must be between 1 and 100")
+	}
+	return c.validateLayout()
+}
+
+// validateLayout checks the options that the layout uses.
+func (c Config) validateLayout() error {
+	switch {
 	case c.Mode != ModeFlow && c.Mode != ModeSingle:
 		return errors.New("--mode must be flow or single")
 	case c.Ratio != "" && !validRatio(c.Ratio):
@@ -169,4 +191,75 @@ func run(cfg Config) error {
 
 	fmt.Println("Done!")
 	return nil
+}
+
+func (c Config) layoutParams() layout.Params {
+	maxWidth := c.MaxWidth
+	if maxWidth == 0 {
+		maxWidth = math.MaxInt
+	}
+	return layout.Params{
+		Single:      c.Mode == ModeSingle,
+		WhitespaceH: c.WhitespaceH,
+		WhitespaceV: c.WhitespaceV,
+		MaxWidth:    maxWidth,
+		TileWidth:   c.TargetSize,
+		TileHeight:  c.TileHeight(),
+	}
+}
+
+func parseSizes(list string) ([]layout.Size, error) {
+	if list == "" {
+		return nil, errors.New("--analyse needs at least one size like 6000x4000")
+	}
+	var sizes []layout.Size
+	for _, part := range strings.Split(list, ",") {
+		w, h, ok := strings.Cut(part, "x")
+		wn, werr := strconv.ParseUint(w, 10, 31)
+		hn, herr := strconv.ParseUint(h, 10, 31)
+		if !ok || werr != nil || herr != nil || wn == 0 || hn == 0 || strings.ContainsAny(w+h, "+-") {
+			return nil, fmt.Errorf("size %q is not two positive whole numbers joined by x, like 6000x4000", part)
+		}
+		sizes = append(sizes, layout.Size{W: int(wn), H: int(hn)})
+	}
+	return sizes, nil
+}
+
+type planPhoto struct {
+	X          int `json:"x"`
+	Y          int `json:"y"`
+	Width      int `json:"width"`
+	Height     int `json:"height"`
+	CropTop    int `json:"crop_top"`
+	CropBottom int `json:"crop_bottom"`
+}
+
+type planOutput struct {
+	TileWidth  int         `json:"tile_width"`
+	TileHeight int         `json:"tile_height"`
+	Tiles      int         `json:"tiles"`
+	Photos     []planPhoto `json:"photos"`
+}
+
+// analyse writes the plan for the given sizes to out. It touches no files;
+// --input, --output and --quality are not used.
+func analyse(cfg Config, list string, out io.Writer) error {
+	if err := cfg.validateLayout(); err != nil {
+		return err
+	}
+	sizes, err := parseSizes(list)
+	if err != nil {
+		return err
+	}
+	plan := layout.Compute(sizes, cfg.layoutParams())
+	res := planOutput{TileWidth: cfg.TargetSize, TileHeight: cfg.TileHeight(), Tiles: plan.Tiles, Photos: []planPhoto{}}
+	for _, p := range plan.Photos {
+		res.Photos = append(res.Photos, planPhoto(p))
+	}
+	data, err := json.MarshalIndent(res, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "%s\n", data)
+	return err
 }
