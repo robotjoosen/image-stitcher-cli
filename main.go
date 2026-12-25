@@ -16,7 +16,7 @@ import (
 
 const (
 	DefaultWhitespaceV = 20 // Vertical (top/bottom)
-	DefaultWhitespaceH = 10 // Horizontal (left/right)
+	DefaultWhitespaceH = 20 // Horizontal (left/right)
 	DefaultMaxWidth      = 21600
 	DefaultTargetSize    = 1080
 	DefaultQuality       = 90
