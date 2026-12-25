@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -140,5 +141,46 @@ func TestRunIsDeterministic(t *testing.T) {
 				t.Errorf("run %d: %s differs from the first run", i, name)
 			}
 		}
+	}
+}
+
+func assertLayout(t *testing.T, path string, wantBlack func(x, y int) bool) {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	img, err := jpeg.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds() != image.Rect(0, 0, 100, 100) {
+		t.Fatalf("bounds = %v, want 100x100", img.Bounds())
+	}
+	for y := range 100 {
+		for x := range 100 {
+			black := color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y < 128
+			if black != wantBlack(x, y) {
+				t.Fatalf("pixel (%d,%d): black = %v, want %v", x, y, black, !black)
+			}
+		}
+	}
+}
+
+func TestRunWhitespaceLayout(t *testing.T) {
+	for name, width := range map[string]int{"exact fit": 44, "widened to fit": 42} {
+		t.Run(name, func(t *testing.T) {
+			cfg := testConfig(t)
+			cfg.Quality = 100
+			writePNG(t, filepath.Join(cfg.Input, "a.png"), width, 92, color.Black)
+			writePNG(t, filepath.Join(cfg.Input, "b.png"), width, 92, color.Black)
+			if err := run(cfg); err != nil {
+				t.Fatal(err)
+			}
+			assertLayout(t, filepath.Join(cfg.Output, "export_0000.jpg"), func(x, y int) bool {
+				return y >= 4 && y < 96 && (x >= 4 && x < 48 || x >= 52 && x < 96)
+			})
+		})
 	}
 }
