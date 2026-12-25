@@ -1,0 +1,55 @@
+name: Release builds
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build archives
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir dist
+          {
+            echo "This program includes the Go standard library and golang.org/x/image, both under this license:"
+            echo
+            cat "$(go list -m -f '{{.Dir}}' golang.org/x/image)/LICENSE"
+          } > dist/THIRD_PARTY_LICENSES
+          for target in darwin/arm64 darwin/amd64 linux/amd64 windows/amd64; do
+            export GOOS="${target%/*}" GOARCH="${target#*/}"
+            name="image-stitcher-$TAG-$GOOS-$GOARCH"
+            mkdir "dist/$name"
+            go build -trimpath -ldflags="-s -w" -o "dist/$name/" .
+            cp LICENSE README.md dist/THIRD_PARTY_LICENSES "dist/$name/"
+            if [ "$GOOS" = windows ]; then
+              archive="$name.zip"
+              (cd dist && zip -qr "$archive" "$name")
+            else
+              archive="$name.tar.gz"
+              tar -C dist -czf "dist/$archive" "$name"
+            fi
+            (cd dist && sha256sum "$archive" > "$archive.sha256")
+          done
+      - name: Upload to the release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.tar.gz dist/*.zip dist/*.sha256 --clobber --repo "$GITHUB_REPOSITORY"
