@@ -19,6 +19,7 @@ Download the file for your system from the [latest release](https://github.com/r
 | macOS, Apple silicon | `darwin-arm64.tar.gz` |
 | macOS, Intel | `darwin-amd64.tar.gz` |
 | Linux, x86-64 | `linux-amd64.tar.gz` |
+| Linux, arm64 | `linux-arm64.tar.gz` |
 | Windows, x86-64 | `windows-amd64.zip` |
 
 On macOS and Linux, unpack it and check that it runs. For example, for v1.0.1 on Apple silicon:

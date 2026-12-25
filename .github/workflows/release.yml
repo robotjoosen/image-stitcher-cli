@@ -33,7 +33,7 @@ jobs:
             echo
             cat "$(go list -m -f '{{.Dir}}' golang.org/x/image)/LICENSE"
           } > dist/THIRD_PARTY_LICENSES
-          for target in darwin/arm64 darwin/amd64 linux/amd64 windows/amd64; do
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
             export GOOS="${target%/*}" GOARCH="${target#*/}"
             name="image-stitcher-$TAG-$GOOS-$GOARCH"
             mkdir "dist/$name"
