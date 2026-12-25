@@ -21,11 +21,11 @@ Download the file for your system from the [latest release](https://github.com/r
 | Linux, x86-64 | `linux-amd64.tar.gz` |
 | Windows, x86-64 | `windows-amd64.zip` |
 
-On macOS and Linux, unpack it and check that it runs. For example, for v1.0.0 on Apple silicon:
+On macOS and Linux, unpack it and check that it runs. For example, for v1.0.1 on Apple silicon:
 
 ```bash
-tar -xzf image-stitcher-v1.0.0-darwin-arm64.tar.gz
-cd image-stitcher-v1.0.0-darwin-arm64
+tar -xzf image-stitcher-v1.0.1-darwin-arm64.tar.gz
+cd image-stitcher-v1.0.1-darwin-arm64
 ./image-stitcher --help
 ```
 
