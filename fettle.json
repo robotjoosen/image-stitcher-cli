@@ -1,0 +1,23 @@
+{
+  "base": "main",
+  "trusted": ["robotjoosen"],
+  "sections": ["Goal", "Acceptance", "Not doing", "Scope", "Context", "Verify"],
+  "tries": 3,
+  "worker": {
+    "start": ["claude", "-p", "--output-format", "json", "--session-id", "{session}", "--model", "sonnet", "--permission-mode", "acceptEdits", "--allowedTools", "Bash", "--max-budget-usd", "5"],
+    "resume": ["claude", "-p", "--output-format", "json", "--resume", "{session}", "--model", "sonnet", "--permission-mode", "acceptEdits", "--allowedTools", "Bash", "--max-budget-usd", "5"],
+    "model": "sonnet"
+  },
+  "verifier": {
+    "command": ["claude", "-p", "--output-format", "json", "--model", "opus", "--permission-mode", "dontAsk", "--allowedTools", "Read Grep Glob Bash", "--max-budget-usd", "5"],
+    "model": "opus"
+  },
+  "container": {"image": "golang:1.27.5"},
+  "agents": {"dockerfile": "dev/fettle/Dockerfile", "env": ["CLAUDE_CODE_OAUTH_TOKEN"], "output": "claude-json"},
+  "parallel": {"issues": 1, "commands": 2},
+  "daily_steps": 100,
+  "checks": [["go", "vet", "./..."]],
+  "tests": [["go", "test", "./..."]],
+  "docs_checks": [["python3", "tools/check_spec.py", "docs"]],
+  "timeout": "30m"
+}
