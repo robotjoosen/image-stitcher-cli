@@ -1,7 +1,6 @@
 package cutter
 
 import (
-	"fmt"
 	"image"
 	"image/draw"
 
@@ -54,34 +53,15 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 	var allTiles []image.Image
 
 	// Process each row independently
-	for rowIdx, row := range result.Rows {
+	for _, row := range result.Rows {
 		// Calculate target width for this row (nearest multiple of tileSize)
 		targetWidth := ((row.TotalWidth + tileSize - 1) / tileSize) * tileSize
 		if targetWidth == 0 {
 			targetWidth = tileSize
 		}
 
-		// Calculate content width
-		contentWidth := 0
-		for _, img := range row.Images {
-			contentWidth += img.Bounds().Dx()
-		}
-		totalHPadding := len(row.Images) * hPadding
-
-		fmt.Printf("Row %d: images=%d, row.TotalWidth=%d, contentWidth=%d, hPadding=%d, targetWidth=%d\n",
-			rowIdx, len(row.Images), row.TotalWidth, contentWidth, totalHPadding, targetWidth)
-
 		// Adjust images in this row to fit the target width
 		adjustedImages := adjustRowImages(row.Images, targetWidth, hPadding)
-
-		// Check adjusted width
-		adjustedContentWidth := 0
-		for _, img := range adjustedImages {
-			adjustedContentWidth += img.Bounds().Dx()
-		}
-		adjustedTotalWidth := adjustedContentWidth + totalHPadding
-		fmt.Printf("  After adjustment: contentWidth=%d, total+hPadding=%d (target=%d)\n",
-			adjustedContentWidth, adjustedTotalWidth, targetWidth)
 
 		// Create a canvas just for this row
 		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
@@ -149,9 +129,6 @@ func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Ima
 	// This ensures no excess white space at the end
 	scaleFactor := float64(availableForImages) / float64(contentWidth)
 
-	fmt.Printf("    adjustRowImages: contentWidth=%d, available=%d, scaleFactor=%.4f\n",
-		contentWidth, availableForImages, scaleFactor)
-
 	result := make([]image.Image, len(images))
 	totalNewWidth := 0
 	newWidths := make([]int, len(images))
@@ -180,9 +157,7 @@ func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Ima
 	// Second pass: resize images
 	for i, img := range images {
 		result[i] = resizeImageWidth(img, newWidths[i])
-		fmt.Printf("      image %d: %d -> %d\n", i, img.Bounds().Dx(), newWidths[i])
 	}
-	fmt.Printf("    Total new width: %d (target: %d)\n", availableForImages-remaining, availableForImages)
 
 	return result
 }
