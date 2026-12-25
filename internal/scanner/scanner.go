@@ -25,7 +25,7 @@ func ScanDirectory(dir string) ([]string, error) {
 			return err
 		}
 
-		if strings.HasPrefix(filepath.Base(path), ".") {
+		if path != dir && strings.HasPrefix(filepath.Base(path), ".") {
 			if info.IsDir() {
 				return filepath.SkipDir
 			}
