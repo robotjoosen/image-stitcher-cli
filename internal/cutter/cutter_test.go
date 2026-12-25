@@ -32,7 +32,7 @@ func TestCutRows(t *testing.T) {
 }
 
 func TestWidenToFill(t *testing.T) {
-	images := widenToFill(rowOf(500, 500, 400, 400), 2160)
+	images := widenToFill(rowOf(500, 500, 400, 400), 260)
 
 	for i, want := range []int{573, 573, 457, 457} {
 		if got := images[i].Bounds().Dx(); got != want {

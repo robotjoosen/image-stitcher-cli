@@ -8,6 +8,8 @@ import (
 	"image-stitcher/internal/stitcher"
 )
 
+const maxWidenPercent = 10
+
 func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileSize int) []image.Image {
 	var tiles []image.Image
 	for _, row := range rows {
@@ -15,8 +17,15 @@ func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileSize int) []imag
 		canvas := image.NewRGBA(image.Rect(0, 0, tilesInRow*tileSize, tileSize))
 		draw.Draw(canvas, canvas.Bounds(), image.White, image.Point{}, draw.Src)
 
+		images := row.Images
 		x := whitespaceH
-		for _, img := range widenToFill(row, canvas.Bounds().Dx()) {
+		if spare := canvas.Bounds().Dx() - row.TotalWidth; spare*100 <= contentWidth(row)*maxWidenPercent {
+			images = widenToFill(row, spare)
+		} else {
+			x += spare / 2
+		}
+
+		for _, img := range images {
 			bounds := img.Bounds()
 			slot := image.Rect(x, whitespaceV, x+bounds.Dx(), tileSize-whitespaceV)
 			cropTop := (bounds.Dy() - slot.Dy()) / 2
@@ -32,17 +41,22 @@ func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileSize int) []imag
 	return tiles
 }
 
-func widenToFill(row stitcher.Row, targetWidth int) []image.Image {
-	contentWidth := 0
+func contentWidth(row stitcher.Row) int {
+	width := 0
 	for _, img := range row.Images {
-		contentWidth += img.Bounds().Dx()
+		width += img.Bounds().Dx()
 	}
-	available := contentWidth + targetWidth - row.TotalWidth
+	return width
+}
+
+func widenToFill(row stitcher.Row, spare int) []image.Image {
+	content := contentWidth(row)
+	available := content + spare
 
 	widths := make([]int, len(row.Images))
 	remaining := available
 	for i, img := range row.Images {
-		widths[i] = img.Bounds().Dx() * available / contentWidth
+		widths[i] = img.Bounds().Dx() * available / content
 		remaining -= widths[i]
 	}
 	for i := range remaining {
