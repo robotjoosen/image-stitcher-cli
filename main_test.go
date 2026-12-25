@@ -188,7 +188,7 @@ func TestRunWhitespaceLayout(t *testing.T) {
 	}
 }
 
-func TestRunCentersShortRowWithoutCropping(t *testing.T) {
+func TestRunFlowModeFillsShortRow(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.Quality = 100
 	writePNG(t, filepath.Join(cfg.Input, "a.png"), 40, 92, color.Black)
@@ -196,7 +196,7 @@ func TestRunCentersShortRowWithoutCropping(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertLayout(t, filepath.Join(cfg.Output, "export_0000.jpg"), func(x, y int) bool {
-		return y >= 4 && y < 96 && x >= 30 && x < 70
+		return y >= 4 && y < 96 && x >= 4 && x < 96
 	})
 }
 
