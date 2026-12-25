@@ -16,9 +16,7 @@ import (
 	"image-stitcher/internal/exporter"
 	"image-stitcher/internal/layout"
 	"image-stitcher/internal/loader"
-	"image-stitcher/internal/resizer"
 	"image-stitcher/internal/scanner"
-	"image-stitcher/internal/stitcher"
 )
 
 const (
@@ -156,38 +154,46 @@ func run(cfg Config) error {
 		return nil
 	}
 
-	fmt.Println("Loading and resizing images...")
-	tileHeight := cfg.TileHeight()
-	targetHeight := tileHeight - (cfg.WhitespaceV * 2)
-	images := make([]image.Image, len(paths))
+	sizes := make([]layout.Size, len(paths))
 	for i, path := range paths {
-		img, err := loader.LoadImage(path)
+		w, h, err := loader.Size(path)
 		if err != nil {
 			return fmt.Errorf("loading %s: %w", path, err)
 		}
-		if cfg.Mode == ModeSingle {
-			images[i] = cutter.SingleTile(img, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize, tileHeight)
-		} else {
-			images[i] = resizer.ResizeToHeight(img, targetHeight)
+		sizes[i] = layout.Size{W: w, H: h}
+	}
+	plan := layout.Compute(sizes, cfg.layoutParams())
+	tileHeight := cfg.TileHeight()
+
+	fmt.Println("Scaling images and cutting into tiles...")
+	if cfg.Mode == ModeSingle {
+		for i, path := range paths {
+			img, err := loader.LoadImage(path)
+			if err != nil {
+				return fmt.Errorf("loading %s: %w", path, err)
+			}
+			tile := cutter.SingleTile(img, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize, tileHeight)
+			if err := exporter.ExportFrom([]image.Image{tile}, i, cfg.Output, cfg.Quality); err != nil {
+				return fmt.Errorf("exporting: %w", err)
+			}
+		}
+	} else {
+		for _, row := range plan.Rows {
+			canvas := cutter.NewCanvas(row.Tiles, cfg.TargetSize, tileHeight)
+			for i := row.Start; i < row.End; i++ {
+				img, err := loader.LoadImage(paths[i])
+				if err != nil {
+					return fmt.Errorf("loading %s: %w", paths[i], err)
+				}
+				cutter.Place(canvas, img, plan.Photos[i], row.FirstTile*cfg.TargetSize)
+			}
+			tiles := cutter.Tiles(canvas, cfg.TargetSize, tileHeight)
+			if err := exporter.ExportFrom(tiles, row.FirstTile, cfg.Output, cfg.Quality); err != nil {
+				return fmt.Errorf("exporting: %w", err)
+			}
 		}
 	}
-
-	maxWidth := cfg.MaxWidth
-	if maxWidth == 0 {
-		maxWidth = math.MaxInt
-	}
-	tiles := images
-	if cfg.Mode == ModeFlow {
-		fmt.Println("Arranging rows and cutting into tiles...")
-		rows := stitcher.GroupRows(images, cfg.WhitespaceH, maxWidth)
-		tiles = cutter.CutRows(rows, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize, tileHeight)
-	}
-	fmt.Printf("Created %d tiles\n", len(tiles))
-
-	fmt.Printf("Exporting to %s...\n", cfg.Output)
-	if err := exporter.ExportMultipleJPEG(tiles, cfg.Output, cfg.Quality); err != nil {
-		return fmt.Errorf("exporting: %w", err)
-	}
+	fmt.Printf("Created %d tiles in %s\n", plan.Tiles, cfg.Output)
 
 	fmt.Println("Done!")
 	return nil
