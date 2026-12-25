@@ -22,6 +22,7 @@ func testConfig(t *testing.T) Config {
 		MaxWidth:    400,
 		TargetSize:  100,
 		Quality:     90,
+		Mode:        ModeFlow,
 	}
 }
 
@@ -97,14 +98,16 @@ func TestRunRefusesOutputWithExistingTiles(t *testing.T) {
 
 func TestRunRejectsInvalidOptions(t *testing.T) {
 	tests := map[string]func(*Config){
-		"zero target size":          func(c *Config) { c.TargetSize = 0 },
-		"negative target size":      func(c *Config) { c.TargetSize = -1 },
-		"zero max width":            func(c *Config) { c.MaxWidth = 0 },
-		"negative vertical space":   func(c *Config) { c.WhitespaceV = -1 },
-		"negative horizontal space": func(c *Config) { c.WhitespaceH = -1 },
-		"vertical space fills tile": func(c *Config) { c.WhitespaceV = c.TargetSize / 2 },
-		"quality below the minimum": func(c *Config) { c.Quality = 0 },
-		"quality above the maximum": func(c *Config) { c.Quality = 101 },
+		"zero target size":                   func(c *Config) { c.TargetSize = 0 },
+		"negative target size":               func(c *Config) { c.TargetSize = -1 },
+		"zero max width":                     func(c *Config) { c.MaxWidth = 0 },
+		"negative vertical space":            func(c *Config) { c.WhitespaceV = -1 },
+		"negative horizontal space":          func(c *Config) { c.WhitespaceH = -1 },
+		"vertical space fills tile":          func(c *Config) { c.WhitespaceV = c.TargetSize / 2 },
+		"quality below the minimum":          func(c *Config) { c.Quality = 0 },
+		"unknown mode":                       func(c *Config) { c.Mode = "other" },
+		"horizontal space fills single tile": func(c *Config) { c.Mode = ModeSingle; c.WhitespaceH = c.TargetSize / 2 },
+		"quality above the maximum":          func(c *Config) { c.Quality = 101 },
 	}
 	for name, change := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -195,4 +198,31 @@ func TestRunCentersShortRowWithoutCropping(t *testing.T) {
 	assertLayout(t, filepath.Join(cfg.Output, "export_0000.jpg"), func(x, y int) bool {
 		return y >= 4 && y < 96 && x >= 30 && x < 70
 	})
+}
+
+func TestRunSingleModePutsEachImageInItsOwnTile(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Mode = ModeSingle
+	cfg.Quality = 100
+	cfg.WhitespaceH = 10
+	writePNG(t, filepath.Join(cfg.Input, "a.png"), 400, 200, color.Black)
+	writePNG(t, filepath.Join(cfg.Input, "b.png"), 100, 200, color.Black)
+	writePNG(t, filepath.Join(cfg.Input, "c.png"), 20, 23, color.Black)
+	if err := run(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	wants := map[string]image.Rectangle{
+		"export_0000.jpg": image.Rect(10, 30, 90, 70),
+		"export_0001.jpg": image.Rect(27, 4, 73, 96),
+		"export_0002.jpg": image.Rect(10, 4, 90, 96),
+	}
+	if got := len(readDir(t, cfg.Output)); got != len(wants) {
+		t.Errorf("tiles = %d, want %d", got, len(wants))
+	}
+	for name, want := range wants {
+		assertLayout(t, filepath.Join(cfg.Output, name), func(x, y int) bool {
+			return image.Pt(x, y).In(want)
+		})
+	}
 }

@@ -23,7 +23,13 @@ const (
 	DefaultQuality     = 90
 )
 
+const (
+	ModeFlow   = "flow"
+	ModeSingle = "single"
+)
+
 type Config struct {
+	Mode        string
 	Input       string
 	Output      string
 	WhitespaceV int
@@ -37,6 +43,7 @@ func main() {
 	var cfg Config
 	flag.StringVar(&cfg.Input, "input", "", "Directory containing source images (required)")
 	flag.StringVar(&cfg.Output, "output", "./export", "Directory for 1080x1080 exports")
+	flag.StringVar(&cfg.Mode, "mode", ModeFlow, "Layout: flow (images run on across tiles) or single (one whole image per tile)")
 	flag.IntVar(&cfg.WhitespaceV, "whitespace-v", DefaultWhitespaceV, "Vertical padding in pixels (top/bottom)")
 	flag.IntVar(&cfg.WhitespaceH, "whitespace-h", DefaultWhitespaceH, "Horizontal padding in pixels (between images and at row ends)")
 	flag.IntVar(&cfg.MaxWidth, "max-width", DefaultMaxWidth, "Maximum width of stitched canvas")
@@ -60,6 +67,8 @@ func (c Config) validate() error {
 	switch {
 	case c.Quality < 1 || c.Quality > 100:
 		return errors.New("--quality must be between 1 and 100")
+	case c.Mode != ModeFlow && c.Mode != ModeSingle:
+		return errors.New("--mode must be flow or single")
 	case c.TargetSize < 1:
 		return errors.New("--target-size must be at least 1")
 	case c.MaxWidth < 1:
@@ -68,6 +77,8 @@ func (c Config) validate() error {
 		return errors.New("--whitespace-v and --whitespace-h must not be negative")
 	case c.WhitespaceV*2 >= c.TargetSize:
 		return errors.New("--whitespace-v must be less than half of --target-size")
+	case c.Mode == ModeSingle && c.WhitespaceH*2 >= c.TargetSize:
+		return errors.New("--whitespace-h must be less than half of --target-size in single mode")
 	}
 	return nil
 }
@@ -94,20 +105,25 @@ func run(cfg Config) error {
 
 	fmt.Println("Loading and resizing images...")
 	targetHeight := cfg.TargetSize - (cfg.WhitespaceV * 2)
-	resized := make([]image.Image, len(paths))
+	images := make([]image.Image, len(paths))
 	for i, path := range paths {
 		img, err := loader.LoadImage(path)
 		if err != nil {
 			return fmt.Errorf("loading %s: %w", path, err)
 		}
-		resized[i] = resizer.ResizeToHeight(img, targetHeight)
+		if cfg.Mode == ModeSingle {
+			images[i] = cutter.SingleTile(img, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
+		} else {
+			images[i] = resizer.ResizeToHeight(img, targetHeight)
+		}
 	}
 
-	fmt.Println("Stitching images...")
-	rows := stitcher.GroupRows(resized, cfg.WhitespaceH, cfg.MaxWidth)
-
-	fmt.Println("Adjusting and cutting into tiles...")
-	tiles := cutter.CutRows(rows, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
+	tiles := images
+	if cfg.Mode == ModeFlow {
+		fmt.Println("Arranging rows and cutting into tiles...")
+		rows := stitcher.GroupRows(images, cfg.WhitespaceH, cfg.MaxWidth)
+		tiles = cutter.CutRows(rows, cfg.WhitespaceH, cfg.WhitespaceV, cfg.TargetSize)
+	}
 	fmt.Printf("Created %d tiles\n", len(tiles))
 
 	fmt.Printf("Exporting to %s...\n", cfg.Output)

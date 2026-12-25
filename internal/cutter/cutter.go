@@ -41,6 +41,22 @@ func CutRows(rows []stitcher.Row, whitespaceH, whitespaceV, tileSize int) []imag
 	return tiles
 }
 
+func SingleTile(img image.Image, whitespaceH, whitespaceV, tileSize int) image.Image {
+	bounds := img.Bounds()
+	maxWidth, maxHeight := tileSize-2*whitespaceH, tileSize-2*whitespaceV
+	width, height := maxWidth, max(1, bounds.Dy()*maxWidth/bounds.Dx())
+	if height > maxHeight {
+		width, height = max(1, bounds.Dx()*maxHeight/bounds.Dy()), maxHeight
+	}
+
+	tile := image.NewRGBA(image.Rect(0, 0, tileSize, tileSize))
+	draw.Draw(tile, tile.Bounds(), image.White, image.Point{}, draw.Src)
+	corner := image.Pt((tileSize-width)/2, (tileSize-height)/2)
+	slot := image.Rectangle{Min: corner, Max: corner.Add(image.Pt(width, height))}
+	draw.Draw(tile, slot, resizer.Scale(img, width, height), image.Point{}, draw.Over)
+	return tile
+}
+
 func contentWidth(row stitcher.Row) int {
 	width := 0
 	for _, img := range row.Images {
