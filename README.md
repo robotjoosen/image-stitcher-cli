@@ -4,7 +4,7 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 
 ## Features
 
-- Scan directory for common image formats (JPEG, PNG, GIF, TIFF)
+- Scan directory for common image formats (JPEG, PNG, GIF, TIFF, WebP, BMP)
 - Resize images to uniform height with proportional width
 - Stitch images into rows with configurable white space padding
 - Width adjustment: fits all images in a row proportionally so every exported tile is exactly 1080x1080px
@@ -21,7 +21,7 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--input` | (required) | Directory containing source images |
-| `--output` | `./export` | Directory for exported tiles |
+| `--output` | `./export` | Directory for exported tiles. Must not contain `export_*.jpg` files from an earlier run |
 | `--whitespace-v` | `20` | Vertical padding in pixels (top and bottom of each tile) |
 | `--whitespace-h` | `20` | Horizontal padding in pixels (between images and at both ends of a row) |
 | `--max-width` | `21600` | Maximum width of stitched canvas (20 tiles) |
@@ -71,6 +71,4 @@ image-stitcher/
 
 ## Note on Image Formats
 
-The tool supports JPEG, PNG, GIF, and TIFF.
-
-WebP and BMP are not supported yet. The scanner does pick up `.webp` and `.bmp` files, and the run stops with an error when it tries to load one, so keep them out of the input directory.
+The tool supports JPEG, PNG, GIF, TIFF, WebP, and BMP.
