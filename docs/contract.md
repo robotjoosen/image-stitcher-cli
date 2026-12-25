@@ -1,0 +1,67 @@
+# Contract: running image-stitcher from another program
+
+Status: **accepted** on 2026-12-25, for v1.1.0. Owner: this repository. A caller pins one release and relies on nothing that is not written here. A change that breaks this page is a major version.
+
+## Who does what
+
+| The caller | image-stitcher |
+| --- | --- |
+| Fetches the photos and makes them upright and sRGB | Scales, lays out, adds the white border, cuts |
+| Sets the order through the file names | Follows byte order of the names |
+| Knows Instagram: which ratio to use, the most images in a post | Reports how many tiles a set takes |
+| Names, captions and packs the result | Writes numbered JPEGs |
+
+image-stitcher ignores colour profiles. A photo that is not sRGB comes out with wrong colours, so converting is the caller's work.
+
+## Make the tiles
+
+```sh
+image-stitcher --input IN --output OUT --mode flow --target-size 1080 --ratio portrait \
+  --whitespace-h 20 --whitespace-v 20 --max-width 0 --quality 90
+```
+
+| Part | Agreement |
+| --- | --- |
+| `IN` | One folder with only the photos: `0001.jpg`, `0002.jpg`, ... Zero-padded to one length, so byte order is the wanted order. No subfolders |
+| `OUT` | New or empty. The tool creates it |
+| `--mode` | `flow`: one strip, scaled up to fill whole tiles, cropped evenly at the top and bottom, then cut. `single`: each photo whole and centred on its own tile |
+| `--target-size` | Tile width, default 1080. The height follows from the ratio |
+| `--ratio` | Shape of a tile: `square` (1:1, the default), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). At 1080 wide that is 1080, 1350, 1440, 566 or 1920 high; a height that is not whole is rounded up. **New** |
+| `--whitespace-h`, `--whitespace-v` | White border in pixels, default 20 each. In flow the white between two photos is `--whitespace-h` once |
+| `--max-width` | `0` keeps a flow run in one row. **New value.** Always pass it for a post; the default 21600 starts a second row |
+| Result | `OUT/export_0000.jpg`, `export_0001.jpg`, ...: sRGB JPEG, no EXIF, no profile, all of the same size |
+| Exit code | `0`: every tile is written. Anything else: failed, the reason is the line on stderr that starts with `Error:`, and `OUT` can hold part of the tiles and must be thrown away |
+| stdout | Progress for people. Do not read it |
+
+The tool has no time limit and does not clean up when it is stopped: both are the caller's work. Small photos are enlarged.
+
+**Memory.** The tool obeys Go's `GOMEMLIMIT`. With `GOMEMLIMIT=350MiB` a full post of 20 images from 24-megapixel photos fits in 512 MB.
+
+## Plan without making anything
+
+**New.** Same layout options, with the sizes of the upright photos in order. No `--input` or `--output`.
+
+```sh
+image-stitcher --analyse 6000x4000,4000x6000 --mode flow --target-size 1080 --ratio portrait \
+  --whitespace-h 20 --whitespace-v 20 --max-width 0
+```
+
+stdout is one JSON object that [plan.schema.json](plan.schema.json) describes, and nothing else:
+
+```json
+{
+  "tile_width": 1080,
+  "tile_height": 1350,
+  "tiles": 3,
+  "photos": [
+    { "x": 20, "y": 20, "width": 2202, "height": 1310, "crop_top": 79, "crop_bottom": 79 },
+    { "x": 2242, "y": 20, "width": 978, "height": 1310, "crop_top": 78, "crop_bottom": 79 }
+  ]
+}
+```
+
+- `photos` has one entry per size, in the same order.
+- `x`, `y`, `width` and `height` are the part of the photo you see, in pixels on the strip. Cuts are at every multiple of `tile_width`.
+- `crop_top` and `crop_bottom` are the pixels cut off, at the scaled size. In single mode both are 0.
+- For the same sizes and options, making the tiles gives exactly this result.
+- A wrong size or option gives exit code 1 and an `Error:` line.
