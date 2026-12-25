@@ -10,6 +10,40 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 - Width adjustment: scales the images in each row so every exported tile is exactly 1080x1080px
 - Export as high-quality JPEG
 
+## Installation
+
+Download the file for your system from the [latest release](https://github.com/robotjoosen/image-stitcher-cli/releases/latest):
+
+| System | File ends in |
+|--------|--------------|
+| macOS, Apple silicon | `darwin-arm64.tar.gz` |
+| macOS, Intel | `darwin-amd64.tar.gz` |
+| Linux, x86-64 | `linux-amd64.tar.gz` |
+| Windows, x86-64 | `windows-amd64.zip` |
+
+On macOS and Linux, unpack it and check that it runs. For example, for v1.0.0 on Apple silicon:
+
+```bash
+tar -xzf image-stitcher-v1.0.0-darwin-arm64.tar.gz
+cd image-stitcher-v1.0.0-darwin-arm64
+./image-stitcher --help
+```
+
+To run `image-stitcher` from any folder, move it to a directory on your `PATH`:
+
+```bash
+sudo mkdir -p /usr/local/bin
+sudo mv image-stitcher /usr/local/bin/
+```
+
+On Windows, unpack the zip file, open a terminal in the unpacked folder, and run `.\image-stitcher.exe --help`.
+
+The binaries are not signed by Apple or Microsoft. If macOS blocks the tool, run `xattr -d com.apple.quarantine image-stitcher` in the unpacked folder. Windows may show a SmartScreen warning.
+
+To check a download, get the matching `.sha256` file as well and run `shasum -a 256 -c <file>.sha256` in the same folder.
+
+For other systems, see [Building](#building).
+
 ## Usage
 
 ```bash
@@ -52,6 +86,8 @@ These steps describe `flow` mode. In `single` mode, steps 2 to 4 are replaced by
 5. **Export**: Each row is cut into square tiles (1080x1080 by default) and saved as `export_0000.jpg`, `export_0001.jpg`, and so on
 
 ## Building
+
+Building from source requires [Go](https://go.dev/dl/) 1.25.4 or newer.
 
 ```bash
 go build -o image-stitcher .
