@@ -2,41 +2,35 @@ package cutter
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
-	"image-stitcher/internal/stitcher"
+	"image-stitcher/internal/layout"
 )
 
-func rowOf(widths ...int) stitcher.Row {
-	row := stitcher.Row{TotalWidth: 20}
-	for _, width := range widths {
-		row.Images = append(row.Images, image.NewRGBA(image.Rect(0, 0, width, 1040)))
-		row.TotalWidth += width + 20
+func TestPlaceAndTiles(t *testing.T) {
+	canvas := NewCanvas(2, 100, 60)
+	photo := image.NewRGBA(image.Rect(0, 0, 50, 30))
+	for y := range 30 {
+		for x := range 50 {
+			photo.SetRGBA(x, y, color.RGBA{200, 0, 0, 255})
+		}
 	}
-	return row
-}
+	Place(canvas, photo, layout.Photo{X: 90, Y: 10, Width: 100, Height: 40, CropTop: 10, CropBottom: 10}, 0)
 
-func TestCutRows(t *testing.T) {
-	rows := []stitcher.Row{rowOf(500, 500, 400, 400), rowOf(1040)}
-
-	tiles := CutRows(rows, 20, 20, 1080, 1080)
-
-	if len(tiles) != 3 {
-		t.Fatalf("tiles = %d, want 3", len(tiles))
+	tiles := Tiles(canvas, 100, 60)
+	if len(tiles) != 2 {
+		t.Fatalf("tiles = %d, want 2", len(tiles))
 	}
 	for i, tile := range tiles {
-		if tile.Bounds().Dx() != 1080 || tile.Bounds().Dy() != 1080 {
-			t.Errorf("tile %d: size = %v, want 1080x1080", i, tile.Bounds().Size())
+		if tile.Bounds().Dx() != 100 || tile.Bounds().Dy() != 60 {
+			t.Errorf("tile %d: size = %v", i, tile.Bounds().Size())
 		}
 	}
-}
-
-func TestWidenToFill(t *testing.T) {
-	images := widenToFill(rowOf(500, 500, 400, 400), 260)
-
-	for i, want := range []int{573, 573, 457, 457} {
-		if got := images[i].Bounds().Dx(); got != want {
-			t.Errorf("image %d: width = %d, want %d", i, got, want)
-		}
+	if r, _, _, _ := canvas.At(150, 30).RGBA(); r>>8 != 200 {
+		t.Errorf("photo not drawn: %v", canvas.At(150, 30))
+	}
+	if r, g, _, _ := canvas.At(150, 5).RGBA(); r != 0xffff || g != 0xffff {
+		t.Errorf("white expected above the photo: %v", canvas.At(150, 5))
 	}
 }

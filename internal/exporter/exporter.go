@@ -54,7 +54,13 @@ func ExportFilename(index int) string {
 }
 
 func ExportMultipleJPEG(images []image.Image, outputDir string, quality int) error {
+	return ExportFrom(images, 0, outputDir, quality)
+}
+
+// ExportFrom writes images as tiles numbered from first.
+func ExportFrom(images []image.Image, first int, outputDir string, quality int) error {
 	for i, img := range images {
+		i += first
 		filename := ExportFilename(i)
 		path := filepath.Join(outputDir, filename)
 		if err := ExportJPEG(img, path, quality); err != nil {

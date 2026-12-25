@@ -20,10 +20,16 @@ type Photo struct {
 	X, Y, Width, Height, CropTop, CropBottom int
 }
 
+// Row is a flow row: the photos [Start, End) fill Tiles tiles from tile FirstTile on.
+type Row struct {
+	Start, End, FirstTile, Tiles int
+}
+
 // Plan is the number of tiles and the place of every photo.
 type Plan struct {
 	Tiles  int
 	Photos []Photo
+	Rows   []Row // flow mode only
 }
 
 // ScaledWidth is the width of a photo scaled to targetHeight.
@@ -117,6 +123,7 @@ func Compute(sizes []Size, p Params) Plan {
 			plan.Photos = append(plan.Photos, Photo{X: x, Y: p.WhitespaceV, Width: w, Height: slot, CropTop: top, CropBottom: full - slot - top})
 			x += w + p.WhitespaceH
 		}
+		plan.Rows = append(plan.Rows, Row{Start: r[0], End: r[1], FirstTile: plan.Tiles, Tiles: tiles})
 		plan.Tiles += tiles
 	}
 	return plan
