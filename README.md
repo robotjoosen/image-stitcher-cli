@@ -104,9 +104,9 @@ For other systems, see [Building](#building).
 These steps describe `flow` mode. In `single` mode, steps 2 to 4 are replaced by fitting each image into its own tile.
 
 1. **Scan**: Recursively finds all supported image files, skipping hidden files and folders
-2. **Resize**: Each image is resized to height = target size - (2 × vertical whitespace), maintaining aspect ratio. JPEG and TIFF images are first rotated according to their EXIF orientation
-3. **Stitch**: Images flow left-to-right, wrapping to new rows when max width would be exceeded
-4. **Adjust**: Each row must fill a whole number of tiles. All images in the row are scaled up by the same factor to fill it, then cropped at the top and bottom, so the padding stays the same everywhere. Short rows are cropped more. Use `single` mode to keep every image whole
+2. **Plan**: The size of every image is read first, after its EXIF orientation (JPEG and TIFF). From the sizes the layout is worked out: images are scaled to height = tile height - (2 × vertical whitespace), flow left-to-right, and wrap to a new row when max width would be exceeded. This is the plan that `--analyse` prints
+3. **Fit**: Each row must fill a whole number of tiles, so its images are widened by the same factor, then cropped at the top and bottom, so the padding stays the same everywhere. Short rows are cropped more. Use `single` mode to keep every image whole
+4. **Scale**: Each image is scaled once, from the original to its final size, and drawn on its row, one image and one row at a time to keep memory low
 5. **Export**: Each row is cut into square tiles (1080x1080 by default) and saved as `export_0000.jpg`, `export_0001.jpg`, and so on
 
 ## Building
