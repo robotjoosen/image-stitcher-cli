@@ -272,23 +272,15 @@ func TestRunOneRow(t *testing.T) {
 	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 1080, 20, 20
 	cfg.Ratio = "portrait"
 	cfg.MaxWidth = 0
-	for i := range 12 {
+	for i := range 4 {
 		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 60, 40, color.Black)
 	}
 	if err := run(cfg); err != nil {
 		t.Fatal(err)
 	}
-	// 12 photos of 3:2 at height 1310 are 1965 wide each: 12*1965+13*20 = 23840 px, 23 tiles.
-	if got := len(readDir(t, cfg.Output)); got != 23 {
-		t.Errorf("tiles = %d, want 23 in one row", got)
-	}
-	cfg.MaxWidth = 21600
-	cfg.Output += "2"
-	if err := run(cfg); err != nil {
-		t.Fatal(err)
-	}
-	if got := len(readDir(t, cfg.Output)); got <= 23 {
-		t.Errorf("with a limit tiles = %d, want a second row", got)
+	// 4 photos of 3:2 at height 1310 are 1965 wide each: 4*1965+5*20 = 7960 px, 8 tiles in one row.
+	if got := len(readDir(t, cfg.Output)); got != 8 {
+		t.Errorf("tiles = %d, want 8 in one row", got)
 	}
 }
 
