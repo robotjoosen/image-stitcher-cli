@@ -8,7 +8,9 @@ import (
 	_ "image/png"
 	"os"
 
+	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
 )
 
 func LoadImage(path string) (image.Image, error) {

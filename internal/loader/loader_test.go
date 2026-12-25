@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"encoding/base64"
 	"image"
 	"image/jpeg"
 	"os"
@@ -68,5 +69,31 @@ func TestLoadImages(t *testing.T) {
 
 	if len(images) != 2 {
 		t.Errorf("expected 2 images, got %d", len(images))
+	}
+}
+
+func TestLoadImage_OptionalFormats(t *testing.T) {
+	for ext, encoded := range map[string]string{
+		".bmp":  "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABACAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+		".tiff": "SUkqAAkAAAAADAAAAQMAAQAAAAEAAAABAQMAAQAAAAEAAAACAQMAAQAAAAgAAAADAQMAAQAAAAEAAAAGAQMAAQAAAAEAAAARAQQAAQAAAAgAAAAVAQMAAQAAAAEAAAAWAQMAAQAAAAEAAAAXAQQAAQAAAAEAAAAaAQUAAQAAAJ8AAAAbAQUAAQAAAKcAAAAoAQMAAQAAAAIAAAAAAAAASAAAAAEAAABIAAAAAQAAAA==",
+		".webp": "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==",
+	} {
+		t.Run(ext, func(t *testing.T) {
+			data, err := base64.StdEncoding.DecodeString(encoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(t.TempDir(), "image"+ext)
+			if err := os.WriteFile(path, data, 0644); err != nil {
+				t.Fatal(err)
+			}
+			img, err := LoadImage(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if img.Bounds().Dx() != 1 || img.Bounds().Dy() != 1 {
+				t.Errorf("size = %v, want 1x1", img.Bounds().Size())
+			}
+		})
 	}
 }
