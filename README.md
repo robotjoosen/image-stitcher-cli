@@ -7,7 +7,7 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 - Scan directory for common image formats (JPEG, PNG, GIF, TIFF, WebP, BMP)
 - Resize images to uniform height with proportional width
 - Stitch images into rows with configurable white space padding
-- Width adjustment: fits all images in a row proportionally so every exported tile is exactly 1080x1080px
+- Width adjustment: scales rows slightly, or centers short rows, so every exported tile is exactly 1080x1080px
 - Export as high-quality JPEG
 
 ## Usage
@@ -37,9 +37,9 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 ## How It Works
 
 1. **Scan**: Recursively finds all supported image files, skipping hidden files and folders
-2. **Resize**: Each image is resized to height = target size - (2 × vertical whitespace), maintaining aspect ratio
+2. **Resize**: Each image is resized to height = target size - (2 × vertical whitespace), maintaining aspect ratio. JPEG and TIFF images are first rotated according to their EXIF orientation
 3. **Stitch**: Images flow left-to-right, wrapping to new rows when max width would be exceeded
-4. **Adjust**: Each row is widened to the next multiple of the target size. All images in the row are scaled up by the same factor to fill that width, then cropped at the top and bottom to the available height
+4. **Adjust**: Each row must fill a whole number of tiles. If that takes at most 10% extra image width, all images in the row are scaled up by the same factor and cropped slightly at the top and bottom. Otherwise the row keeps its size and is centered with extra white space on both ends
 5. **Export**: Each row is cut into square tiles (1080x1080 by default) and saved as `export_0000.jpg`, `export_0001.jpg`, and so on
 
 ## Building
