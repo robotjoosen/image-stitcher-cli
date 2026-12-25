@@ -23,8 +23,8 @@ func TestStitchImages(t *testing.T) {
 	images := []image.Image{img1, img2}
 
 	// Stitch with 10px horizontal whitespace, max width 250px
-	// Each image becomes: 100 + 20 = 120px wide (horizontal padding)
-	// Two images = 240px, fits in 250px row
+	// Uniform spacing: 10px at start, between images, and at end
+	// Row: 10 + 100 + 10 + 100 + 10 = 230px
 	// Height is just the image height (100) since vertical padding is handled by cutter
 	result, rows, err := StitchImages(images, 10, 250, 100)
 	if err != nil {
@@ -32,10 +32,10 @@ func TestStitchImages(t *testing.T) {
 	}
 
 	bounds := result.Bounds()
-	// Width: 100 + 10 + 10 + 100 + 10 + 10 = 240
+	// Width: 10 + 100 + 10 + 100 + 10 = 230 (uniform spacing at start, between, and end)
 	// Height: 100 (just image height, vertical padding handled separately)
-	if bounds.Dx() != 240 {
-		t.Errorf("width = %d, want 240", bounds.Dx())
+	if bounds.Dx() != 230 {
+		t.Errorf("width = %d, want 230", bounds.Dx())
 	}
 	if bounds.Dy() != 100 {
 		t.Errorf("height = %d, want 100", bounds.Dy())
@@ -54,8 +54,8 @@ func TestStitchImagesMultiRow(t *testing.T) {
 	}
 
 	// Stitch with 10px horizontal whitespace, max width 250px
-	// Row 1: images 1+2 = 240px (fits)
-	// Row 2: image 3 = 120px
+	// Row 1: 10 + 100 + 10 + 100 + 10 = 230px (fits)
+	// Row 2: 10 + 100 + 10 = 120px
 	// Height is just image height (100) per row, vertical padding handled by cutter
 	result, rows, err := StitchImages(images, 10, 250, 100)
 	if err != nil {
@@ -63,10 +63,10 @@ func TestStitchImagesMultiRow(t *testing.T) {
 	}
 
 	bounds := result.Bounds()
-	// Width: 240 (max row)
+	// Width: 230 (max row)
 	// Height: 100 + 100 = 200 (two rows, no vertical padding in stitcher)
-	if bounds.Dx() != 240 {
-		t.Errorf("width = %d, want 240", bounds.Dx())
+	if bounds.Dx() != 230 {
+		t.Errorf("width = %d, want 230", bounds.Dx())
 	}
 	if bounds.Dy() != 200 {
 		t.Errorf("height = %d, want 200", bounds.Dy())

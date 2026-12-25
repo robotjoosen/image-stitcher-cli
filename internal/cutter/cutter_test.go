@@ -130,21 +130,22 @@ func TestAdjustRowImages(t *testing.T) {
 		createTestImage(50, 50, color.RGBA{255, 255, 0, 255}),
 	}
 
-	adjusted := adjustRowImages(images, 360, 20)
+	// Total spacing = whitespaceH * (numImages + 1) = 20 * 5 = 100
+	// Available for images = 360 - 100 = 260
+	// Scale factor: 260 / 300 = 0.8667
+	// First pass: 87 + 87 + 43 + 43 = 260 (exact, no distribution needed)
+	adjusted := adjustRowImages(images, 360, 100)
 
-	// All images should be scaled proportionally
-	// 100px images -> 94px (100 * 0.9333 = 93.33 -> rounds to 93, then gets 1 extra pixel from distribution)
-	// 50px images -> 46px (50 * 0.9333 = 46.67 -> rounds to 46)
-	if adjusted[0].Bounds().Dx() != 94 {
-		t.Errorf("first image width = %d, want 94", adjusted[0].Bounds().Dx())
+	if adjusted[0].Bounds().Dx() != 87 {
+		t.Errorf("first image width = %d, want 87", adjusted[0].Bounds().Dx())
 	}
-	if adjusted[1].Bounds().Dx() != 94 {
-		t.Errorf("second image width = %d, want 94", adjusted[1].Bounds().Dx())
+	if adjusted[1].Bounds().Dx() != 87 {
+		t.Errorf("second image width = %d, want 87", adjusted[1].Bounds().Dx())
 	}
-	if adjusted[2].Bounds().Dx() != 46 {
-		t.Errorf("third image width = %d, want 46", adjusted[2].Bounds().Dx())
+	if adjusted[2].Bounds().Dx() != 43 {
+		t.Errorf("third image width = %d, want 43", adjusted[2].Bounds().Dx())
 	}
-	if adjusted[3].Bounds().Dx() != 46 {
-		t.Errorf("fourth image width = %d, want 46", adjusted[3].Bounds().Dx())
+	if adjusted[3].Bounds().Dx() != 43 {
+		t.Errorf("fourth image width = %d, want 43", adjusted[3].Bounds().Dx())
 	}
 }

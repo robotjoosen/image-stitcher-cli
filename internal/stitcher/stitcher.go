@@ -27,7 +27,7 @@ func StitchImages(images []image.Image, whitespaceH, maxWidth, imageHeight int) 
 	}
 
 	// Calculate dimensions
-	hPadding := whitespaceH * 2 // Horizontal padding (left + right)
+	// For uniform spacing: use whitespaceH as the gap between images and at edges
 	imageHeightWithPadding := imageHeight // Images are already sized for vertical fit
 
 	// Group images into rows
@@ -37,27 +37,30 @@ func StitchImages(images []image.Image, whitespaceH, maxWidth, imageHeight int) 
 
 	for _, img := range images {
 		imgWidth := img.Bounds().Dx()
-		itemWidth := imgWidth + hPadding
 
 		// Start new row if this image wouldn't fit
-		if len(currentRowImages) > 0 && currentRowWidth+itemWidth > maxWidth {
+		if len(currentRowImages) > 0 && currentRowWidth+whitespaceH+imgWidth > maxWidth {
 			rows = append(rows, Row{
 				Images:     currentRowImages,
-				TotalWidth: currentRowWidth,
+				TotalWidth: currentRowWidth + whitespaceH, // Add trailing whitespace
 			})
 			currentRowImages = []image.Image{img}
-			currentRowWidth = itemWidth
+			currentRowWidth = whitespaceH + imgWidth // Leading whitespace + image
 		} else {
 			currentRowImages = append(currentRowImages, img)
-			currentRowWidth += itemWidth
+			if len(currentRowImages) == 1 {
+				currentRowWidth = whitespaceH + imgWidth // First image: leading whitespace
+			} else {
+				currentRowWidth += whitespaceH + imgWidth // Subsequent: gap + image
+			}
 		}
 	}
 
-	// Add last row
+	// Add last row (add trailing whitespace)
 	if len(currentRowImages) > 0 {
 		rows = append(rows, Row{
 			Images:     currentRowImages,
-			TotalWidth: currentRowWidth,
+			TotalWidth: currentRowWidth + whitespaceH, // Add trailing whitespace
 		})
 	}
 
@@ -78,14 +81,14 @@ func StitchImages(images []image.Image, whitespaceH, maxWidth, imageHeight int) 
 	// Images are already vertically centered by their height
 	yOffset := 0
 	for _, row := range rows {
-		xOffset := whitespaceH
+		xOffset := whitespaceH // Start with whitespace padding
 		for _, img := range row.Images {
 			bounds := img.Bounds()
 			// Images are pre-sized to fit vertically within tileSize - 2*whitespaceV
 			// Just draw them at yOffset with horizontal offset
 			draw.Draw(canvas, image.Rect(xOffset, yOffset, xOffset+bounds.Dx(), yOffset+bounds.Dy()),
 				img, bounds.Min, draw.Over)
-			xOffset += bounds.Dx() + hPadding
+			xOffset += bounds.Dx() + whitespaceH
 		}
 		yOffset += imageHeightWithPadding
 	}

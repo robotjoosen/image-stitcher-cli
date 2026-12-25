@@ -48,7 +48,6 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 		return []image.Image{}, nil
 	}
 
-	hPadding := whitespaceH * 2 // Horizontal padding (left + right)
 	vPadding := whitespaceV * 2 // Vertical padding (top + bottom)
 	var allTiles []image.Image
 
@@ -61,7 +60,11 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 		}
 
 		// Adjust images in this row to fit the target width
-		adjustedImages := adjustRowImages(row.Images, targetWidth, hPadding)
+		// Horizontal spacing: whitespaceH at start, between images, and at end
+		// Total horizontal spacing = whitespaceH * (numImages + 1)
+		numImages := len(row.Images)
+		totalHSpacing := whitespaceH * (numImages + 1)
+		adjustedImages := adjustRowImages(row.Images, targetWidth, totalHSpacing)
 
 		// Create a canvas just for this row
 		rowCanvas := image.NewRGBA(image.Rect(0, 0, targetWidth, tileSize))
@@ -73,7 +76,7 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 		}
 
 		// Draw images onto row canvas
-		// Position images with horizontal whitespace on left, vertical whitespace on top/bottom
+		// Position images with whitespaceH at start, between images, and at end
 		xPos := whitespaceH
 
 		for _, img := range adjustedImages {
@@ -94,8 +97,8 @@ func AdjustAndCut(result *stitcher.StitchResult, whitespaceH, whitespaceV, tileS
 			draw.Draw(rowCanvas, image.Rect(xPos, yPos, xPos+bounds.Dx(), yPos+bounds.Dy()),
 				img, bounds.Min, draw.Over)
 
-			// Move to next position (add image width + horizontal padding)
-			xPos += bounds.Dx() + hPadding
+			// Move to next position (add image width + whitespaceH gap)
+			xPos += bounds.Dx() + whitespaceH
 		}
 
 		// Cut this row into tiles and append to result
@@ -122,8 +125,8 @@ func adjustRowImages(images []image.Image, targetWidth, padding int) []image.Ima
 		contentWidth += img.Bounds().Dx()
 	}
 
-	totalPadding := len(images) * padding
-	availableForImages := targetWidth - totalPadding
+	// padding is the total horizontal spacing (start + gaps + end)
+	availableForImages := targetWidth - padding
 
 	// Always scale images so they fill the target width exactly
 	// This ensures no excess white space at the end
