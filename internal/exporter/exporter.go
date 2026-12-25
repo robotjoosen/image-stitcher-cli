@@ -8,9 +8,7 @@ import (
 	"path/filepath"
 )
 
-// ExportJPEG exports an image as a JPEG file
 func ExportJPEG(img image.Image, path string, quality int) error {
-	// Ensure output directory exists
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return fmt.Errorf("failed to create output directory: %w", err)
@@ -33,12 +31,10 @@ func ExportJPEG(img image.Image, path string, quality int) error {
 	return nil
 }
 
-// ExportFilename generates the filename for an export
 func ExportFilename(index int) string {
 	return fmt.Sprintf("export_%04d.jpg", index)
 }
 
-// ExportMultipleJPEG exports multiple images with sequential naming
 func ExportMultipleJPEG(images []image.Image, outputDir string, quality int) error {
 	for i, img := range images {
 		filename := ExportFilename(i)

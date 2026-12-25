@@ -17,7 +17,6 @@ var supportedExtensions = map[string]bool{
 	".gif":  true,
 }
 
-// ScanDirectory recursively scans for supported image files
 func ScanDirectory(dir string) ([]string, error) {
 	var files []string
 
@@ -26,7 +25,6 @@ func ScanDirectory(dir string) ([]string, error) {
 			return err
 		}
 
-		// Skip hidden files and directories
 		if strings.HasPrefix(filepath.Base(path), ".") {
 			if info.IsDir() {
 				return filepath.SkipDir

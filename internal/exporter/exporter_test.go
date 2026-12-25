@@ -28,7 +28,6 @@ func TestExportJPEG(t *testing.T) {
 		t.Fatalf("ExportJPEG failed: %v", err)
 	}
 
-	// Verify file exists and has content
 	info, err := os.Stat(path)
 	if err != nil {
 		t.Fatalf("failed to stat output file: %v", err)
@@ -51,7 +50,6 @@ func TestExportMultiple(t *testing.T) {
 		t.Fatalf("ExportMultipleJPEG failed: %v", err)
 	}
 
-	// Check that files were created
 	entries, err := os.ReadDir(tmpDir)
 	if err != nil {
 		t.Fatalf("failed to read directory: %v", err)
@@ -61,7 +59,6 @@ func TestExportMultiple(t *testing.T) {
 		t.Errorf("expected 2 files, got %d", len(entries))
 	}
 
-	// Verify naming pattern
 	for i, entry := range entries {
 		expected := ExportFilename(i)
 		if entry.Name() != expected {

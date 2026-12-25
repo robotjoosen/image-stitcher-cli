@@ -25,7 +25,6 @@ func createTestJPEG(t *testing.T, path string, width, height int) image.Image {
 }
 
 func TestLoadImage(t *testing.T) {
-	// Create a test JPEG
 	tmpDir := t.TempDir()
 	testPath := filepath.Join(tmpDir, "test.jpg")
 	testImg := createTestJPEG(t, testPath, 100, 100)
@@ -53,7 +52,6 @@ func TestLoadImage_NotFound(t *testing.T) {
 func TestLoadImages(t *testing.T) {
 	tmpDir := t.TempDir()
 
-	// Create test images
 	paths := []string{
 		filepath.Join(tmpDir, "test1.jpg"),
 		filepath.Join(tmpDir, "test2.jpg"),

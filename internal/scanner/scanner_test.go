@@ -7,10 +7,8 @@ import (
 )
 
 func TestScanDirectory(t *testing.T) {
-	// Create temp dir with test files
 	tmpDir := t.TempDir()
 
-	// Create test files
 	os.WriteFile(filepath.Join(tmpDir, "image1.jpg"), []byte("fake"), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "image2.png"), []byte("fake"), 0644)
 	os.WriteFile(filepath.Join(tmpDir, "readme.txt"), []byte("text"), 0644)
@@ -22,7 +20,6 @@ func TestScanDirectory(t *testing.T) {
 		t.Fatalf("ScanDirectory failed: %v", err)
 	}
 
-	// Should find 2 images (jpg and png), not txt or hidden
 	if len(files) != 2 {
 		t.Errorf("Expected 2 files, got %d: %v", len(files), files)
 	}

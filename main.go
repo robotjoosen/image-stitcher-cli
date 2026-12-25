@@ -15,18 +15,18 @@ import (
 )
 
 const (
-	DefaultWhitespaceV = 20 // Vertical (top/bottom)
-	DefaultWhitespaceH = 20 // Horizontal (left/right)
-	DefaultMaxWidth      = 21600
-	DefaultTargetSize    = 1080
-	DefaultQuality       = 90
+	DefaultWhitespaceV = 20
+	DefaultWhitespaceH = 20
+	DefaultMaxWidth    = 21600
+	DefaultTargetSize  = 1080
+	DefaultQuality     = 90
 )
 
 type Config struct {
 	Input       string
 	Output      string
-	WhitespaceV int // Vertical padding (top/bottom)
-	WhitespaceH int // Horizontal padding (left/right)
+	WhitespaceV int
+	WhitespaceH int
 	MaxWidth    int
 	TargetSize  int
 	Quality     int
@@ -49,13 +49,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Validate quality
 	if cfg.Quality < 1 || cfg.Quality > 100 {
 		fmt.Fprintln(os.Stderr, "Error: --quality must be between 1 and 100")
 		os.Exit(1)
 	}
 
-	// Step 1: Scan for images
 	fmt.Printf("Scanning %s for images...\n", cfg.Input)
 	paths, err := scanner.ScanDirectory(cfg.Input)
 	if err != nil {
@@ -69,7 +67,6 @@ func main() {
 		os.Exit(0)
 	}
 
-	// Step 2: Load images
 	fmt.Println("Loading images...")
 	images, err := loader.LoadImages(paths)
 	if err != nil {
@@ -77,7 +74,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Step 3: Resize images
 	fmt.Println("Resizing images...")
 	targetHeight := cfg.TargetSize - (cfg.WhitespaceV * 2)
 	resized := make([]image.Image, len(images))
@@ -85,7 +81,6 @@ func main() {
 		resized[i] = resizer.ResizeToHeight(img, targetHeight)
 	}
 
-	// Step 4: Stitch images (get row info)
 	fmt.Println("Stitching images...")
 	_, rows, err := stitcher.StitchImages(resized, cfg.WhitespaceH, cfg.MaxWidth, targetHeight)
 	if err != nil {
@@ -93,7 +88,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Step 5: Adjust row widths and cut into tiles
 	fmt.Println("Adjusting and cutting into tiles...")
 	result := &stitcher.StitchResult{
 		Canvas: nil,
@@ -106,7 +100,6 @@ func main() {
 	}
 	fmt.Printf("Created %d tiles\n", len(tiles))
 
-	// Step 6: Export tiles
 	fmt.Printf("Exporting to %s...\n", cfg.Output)
 	if err := exporter.ExportMultipleJPEG(tiles, cfg.Output, cfg.Quality); err != nil {
 		fmt.Fprintf(os.Stderr, "Error exporting: %v\n", err)

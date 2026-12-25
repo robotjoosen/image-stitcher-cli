@@ -11,7 +11,6 @@ import (
 	_ "golang.org/x/image/tiff"
 )
 
-// LoadImage loads an image from a file path
 func LoadImage(path string) (image.Image, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -27,7 +26,6 @@ func LoadImage(path string) (image.Image, error) {
 	return img, nil
 }
 
-// LoadImages loads multiple images from file paths
 func LoadImages(paths []string) ([]image.Image, error) {
 	images := make([]image.Image, 0, len(paths))
 
