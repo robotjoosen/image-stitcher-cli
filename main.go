@@ -92,16 +92,14 @@ func run(cfg Config) error {
 		return nil
 	}
 
-	fmt.Println("Loading images...")
-	images, err := loader.LoadImages(paths)
-	if err != nil {
-		return fmt.Errorf("loading images: %w", err)
-	}
-
-	fmt.Println("Resizing images...")
+	fmt.Println("Loading and resizing images...")
 	targetHeight := cfg.TargetSize - (cfg.WhitespaceV * 2)
-	resized := make([]image.Image, len(images))
-	for i, img := range images {
+	resized := make([]image.Image, len(paths))
+	for i, path := range paths {
+		img, err := loader.LoadImage(path)
+		if err != nil {
+			return fmt.Errorf("loading %s: %w", path, err)
+		}
 		resized[i] = resizer.ResizeToHeight(img, targetHeight)
 	}
 

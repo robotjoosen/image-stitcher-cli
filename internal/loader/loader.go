@@ -27,17 +27,3 @@ func LoadImage(path string) (image.Image, error) {
 
 	return img, nil
 }
-
-func LoadImages(paths []string) ([]image.Image, error) {
-	images := make([]image.Image, 0, len(paths))
-
-	for _, path := range paths {
-		img, err := LoadImage(path)
-		if err != nil {
-			return nil, fmt.Errorf("failed to load %s: %w", path, err)
-		}
-		images = append(images, img)
-	}
-
-	return images, nil
-}

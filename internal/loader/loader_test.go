@@ -50,28 +50,6 @@ func TestLoadImage_NotFound(t *testing.T) {
 	}
 }
 
-func TestLoadImages(t *testing.T) {
-	tmpDir := t.TempDir()
-
-	paths := []string{
-		filepath.Join(tmpDir, "test1.jpg"),
-		filepath.Join(tmpDir, "test2.jpg"),
-	}
-
-	for _, path := range paths {
-		createTestJPEG(t, path, 100, 100)
-	}
-
-	images, err := LoadImages(paths)
-	if err != nil {
-		t.Fatalf("LoadImages failed: %v", err)
-	}
-
-	if len(images) != 2 {
-		t.Errorf("expected 2 images, got %d", len(images))
-	}
-}
-
 func TestLoadImage_OptionalFormats(t *testing.T) {
 	for ext, encoded := range map[string]string{
 		".bmp":  "Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABACAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
