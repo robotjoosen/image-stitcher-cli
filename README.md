@@ -22,19 +22,28 @@ A Go CLI tool that scans a directory for images, stitches them into a flowing gr
 |------|---------|-------------|
 | `--input` | (required) | Directory containing source images |
 | `--output` | `./export` | Directory for exported tiles. Must not contain `export_*.jpg` files from an earlier run |
+| `--mode` | `flow` | `flow` or `single`, see [Modes](#modes) |
 | `--whitespace-v` | `20` | Vertical padding in pixels (top and bottom of each tile) |
 | `--whitespace-h` | `20` | Horizontal padding in pixels (between images and at both ends of a row) |
-| `--max-width` | `21600` | Maximum width of stitched canvas (20 tiles) |
+| `--max-width` | `21600` | Maximum width of a row (20 tiles). Only used in `flow` mode |
 | `--target-size` | `1080` | Size of output squares |
 | `--quality` | `90` | JPEG quality (1-100) |
+
+## Modes
+
+- **`flow`** (default): images sit side by side in long rows with the same padding between them, and run on from one tile to the next.
+- **`single`**: every image gets its own tile. It is resized to fit inside the padding without cropping, and centered on white. `--whitespace-h` and `--whitespace-v` set the minimum white space at the sides and at the top and bottom.
 
 ## Example
 
 ```bash
 ./image-stitcher --input ./photos --output ./tiles --whitespace-v 30 --whitespace-h 15 --quality 95
+./image-stitcher --input ./photos --output ./singles --mode single --whitespace-v 60 --whitespace-h 60
 ```
 
 ## How It Works
+
+These steps describe `flow` mode. In `single` mode, steps 2 to 4 are replaced by fitting each image into its own tile.
 
 1. **Scan**: Recursively finds all supported image files, skipping hidden files and folders
 2. **Resize**: Each image is resized to height = target size - (2 × vertical whitespace), maintaining aspect ratio. JPEG and TIFF images are first rotated according to their EXIF orientation
