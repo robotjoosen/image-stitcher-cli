@@ -87,21 +87,21 @@ func TestFlowScalesOnce(t *testing.T) {
 	}
 }
 
-func TestFlowLayoutUnchanged(t *testing.T) {
+func TestFlowLayout(t *testing.T) {
 	cfg := testConfig(t)
 	writeInputs(t, cfg.Input)
 	cfg.Quality = 100
 	if err := run(cfg); err != nil {
 		t.Fatal(err)
 	}
-	// Computed by hand with the v1.0.1 rules: slot 92, widths 138/61/138,
-	// four tiles, widened to 158/69/157 at x 4, 166 and 239.
+	// Computed by hand: slot 92, widths 138/61/138. The wide photos fill two
+	// tiles each and the tall one fills one: 194/96/194 at x 4, 202 and 302.
 	files := readDir(t, cfg.Output)
-	if len(files) != 4 {
-		t.Fatalf("tiles = %d, want 4", len(files))
+	if len(files) != 5 {
+		t.Fatalf("tiles = %d, want 5", len(files))
 	}
-	strip := image.NewRGBA(image.Rect(0, 0, 400, 100))
-	for i := range 4 {
+	strip := image.NewRGBA(image.Rect(0, 0, 500, 100))
+	for i := range 5 {
 		img := readJPEG(t, filepath.Join(cfg.Output, "export_000"+string(rune('0'+i))+".jpg"))
 		draw.Draw(strip, image.Rect(i*100, 0, i*100+100, 100), img, image.Point{}, draw.Src)
 	}
@@ -110,9 +110,9 @@ func TestFlowLayoutUnchanged(t *testing.T) {
 		want color.RGBA
 	}{
 		{20, 50, color.RGBA{200, 0, 0, 255}}, {150, 6, color.RGBA{200, 0, 0, 255}}, {150, 93, color.RGBA{200, 0, 0, 255}},
-		{190, 50, color.RGBA{0, 200, 0, 255}}, {215, 6, color.RGBA{0, 200, 0, 255}},
-		{260, 50, color.RGBA{0, 0, 200, 255}}, {390, 93, color.RGBA{0, 0, 200, 255}},
-		{1, 50, white}, {164, 50, white}, {237, 50, white}, {398, 50, white},
+		{250, 50, color.RGBA{0, 200, 0, 255}}, {290, 6, color.RGBA{0, 200, 0, 255}},
+		{320, 50, color.RGBA{0, 0, 200, 255}}, {490, 93, color.RGBA{0, 0, 200, 255}},
+		{1, 50, white}, {200, 50, white}, {300, 50, white}, {498, 50, white},
 		{100, 1, white}, {100, 98, white}, {300, 2, white}, {300, 97, white},
 	}
 	for _, c := range cases {

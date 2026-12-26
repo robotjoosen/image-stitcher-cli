@@ -30,16 +30,16 @@ Out of scope: a limit on the number of tiles, captions, archives, colour profile
   Check: budget `go test . -run '^TestPlanIsFast$'`
 - SCALE-001: In flow mode each photo is scaled once, from the original to its final size.
   Check: test `go test . -run '^TestFlowScalesOnce$'`
-- SCALE-002: Scaling once does not move anything: photos and white space are where v1.0.1 puts them.
-  Check: test `go test . -run '^TestFlowLayoutUnchanged$'`
+- SCALE-002: In flow mode a photo that is wider than high is on at most two tiles and any other photo on one, with the same white between all photos of a row.
+  Check: property `go test . -run '^TestFlowPhotoSpan$'`
+- SCALE-004: In flow mode a photo that is too wide for its tiles is whole, with more white above and below.
+  Check: test `go test . -run '^TestFlowKeepsPanoramaWhole$'`
 - SCALE-003: The program, started with `GOMEMLIMIT=350MiB`, uses at most 450 MB of memory at its peak for a full set of 6000x4000 photos on 1080x1350 tiles: 20 in single mode, and 10 in flow mode.
   Check: budget `go test . -run '^TestFullPostMemory$'`
 - DIST-001: A release has a Linux arm64 archive with its `.sha256`, next to the four it has now.
   Check: sign-off: the owner sees `linux-arm64.tar.gz` on the release page
 - PLAN-005: A run makes exactly the tiles its plan reports, with every photo at the planned place, for the same sizes and options.
   Check: property `go test . -run '^TestRunMatchesPlan$'`
-- PLAN-006: In flow mode with one row, the order of the photos does not change the number of tiles.
-  Check: property `go test . -run '^TestOrderKeepsTileCount$'`
 
 ## Scenarios
 
@@ -106,9 +106,13 @@ Scenario: Fine detail survives a short row
   Then the tile has the detail of one scale from the original
 
 @SCALE-002
-Scenario: Same layout as before
-  Given the photos of the v1.0.1 layout tests
-  When I run flow mode
-  Then photos and white space are at the same pixels as in v1.0.1
+Scenario: A wide and a tall photo
+  When I plan 6000x4000,4000x6000 in flow mode on 1080x1350 tiles
+  Then the first photo is on tiles 1 and 2 and the second photo is on tile 3
+
+@SCALE-004
+Scenario: A panorama
+  When I plan 6500x2400 in flow mode on 1080x1350 tiles
+  Then the plan has 2 tiles and one photo at x 20, y 284, 2120 wide and 782 high, with nothing cropped
 ```
 

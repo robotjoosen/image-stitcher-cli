@@ -68,7 +68,7 @@ For other systems, see [Building](#building).
 
 ## Modes
 
-- **`flow`** (default): images sit side by side in long rows with the same padding between them, and run on from one tile to the next.
+- **`flow`** (default): images sit side by side in long rows with the same padding between them, and run on from one tile to the next. A photo that is wider than high is on at most two tiles, any other photo on one.
 - **`single`**: every image gets its own tile. It is resized to fit inside the padding without cropping, and centered on white. `--whitespace-h` and `--whitespace-v` set the minimum white space at the sides and at the top and bottom.
 
 ## Example
@@ -92,8 +92,8 @@ For other systems, see [Building](#building).
   "tile_height": 1350,
   "tiles": 3,
   "photos": [
-    { "x": 20, "y": 20, "width": 2202, "height": 1310, "crop_top": 79, "crop_bottom": 79 },
-    { "x": 2242, "y": 20, "width": 978, "height": 1310, "crop_top": 78, "crop_bottom": 79 }
+    { "x": 20, "y": 20, "width": 2130, "height": 1310, "crop_top": 55, "crop_bottom": 55 },
+    { "x": 2170, "y": 20, "width": 1050, "height": 1310, "crop_top": 132, "crop_bottom": 133 }
   ]
 }
 ```
@@ -106,9 +106,9 @@ These steps describe `flow` mode. In `single` mode, steps 2 to 4 are replaced by
 
 1. **Scan**: Recursively finds all supported image files, skipping hidden files and folders
 2. **Plan**: The size of every image is read first, after its EXIF orientation (JPEG and TIFF). From the sizes the layout is worked out: images are scaled to height = tile height - (2 × vertical whitespace), flow left-to-right, and wrap to a new row when max width would be exceeded. This is the plan that `--analyse` prints
-3. **Fit**: Each row must fill a whole number of tiles, so its images are widened by the same factor, then cropped at the top and bottom, so the padding stays the same everywhere. Short rows are cropped more. Use `single` mode to keep every image whole
-4. **Scale**: Each image is scaled once, from the original to its final size, and drawn on its row, one image and one row at a time to keep memory low
-5. **Export**: Each row is cut into square tiles (1080x1080 by default) and saved as `export_0000.jpg`, `export_0001.jpg`, and so on
+3. **Fit**: Each row is divided into groups of photos that fill whole tiles, so that no wide photo is on more than two tiles and no other photo on more than one. Of the ways to do that, the one that crops least is used. The photos of a group are widened by the same factor and cropped at the top and bottom, so the padding stays the same. A photo that is too wide for its tiles, like a panorama, is kept whole and gets more white above and below. Use `single` mode to keep every image whole
+4. **Scale**: Each image is scaled once, from the original to its final size, and drawn on its row, one image and one group at a time to keep memory low
+5. **Export**: Each group is cut into square tiles (1080x1080 by default) and saved as `export_0000.jpg`, `export_0001.jpg`, and so on
 
 ## Building
 

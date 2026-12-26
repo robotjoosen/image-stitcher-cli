@@ -24,7 +24,7 @@ image-stitcher --input IN --output OUT --mode flow --target-size 1080 --ratio po
 | --- | --- |
 | `IN` | One folder with only the photos: `0001.jpg`, `0002.jpg`, ... Zero-padded to one length, so byte order is the wanted order. No subfolders |
 | `OUT` | New or empty. The tool creates it |
-| `--mode` | `flow`: one strip, scaled up to fill whole tiles, cropped evenly at the top and bottom, then cut. `single`: each photo whole and centred on its own tile |
+| `--mode` | `flow`: one strip, cut into tiles. A photo wider than high is on at most two tiles, any other photo on one. Photos are scaled up to fill whole tiles and cropped evenly at the top and bottom; one too wide for its tiles is whole, with more white above and below. `single`: each photo whole and centred on its own tile |
 | `--target-size` | Tile width, default 1080. The height follows from the ratio |
 | `--ratio` | Shape of a tile: `square` (1:1, the default), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). At 1080 wide that is 1080, 1350, 1440, 566 or 1920 high; a height that is not whole is rounded up. **New** |
 | `--whitespace-h`, `--whitespace-v` | White border in pixels, default 20 each. In flow the white between two photos is `--whitespace-h` once |
@@ -54,8 +54,8 @@ stdout is one JSON object that [plan.schema.json](plan.schema.json) describes, a
   "tile_height": 1350,
   "tiles": 3,
   "photos": [
-    { "x": 20, "y": 20, "width": 2202, "height": 1310, "crop_top": 79, "crop_bottom": 79 },
-    { "x": 2242, "y": 20, "width": 978, "height": 1310, "crop_top": 78, "crop_bottom": 79 }
+    { "x": 20, "y": 20, "width": 2130, "height": 1310, "crop_top": 55, "crop_bottom": 55 },
+    { "x": 2170, "y": 20, "width": 1050, "height": 1310, "crop_top": 132, "crop_bottom": 133 }
   ]
 }
 ```
