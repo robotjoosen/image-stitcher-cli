@@ -1,6 +1,18 @@
 # Contract: running image-stitcher from another program
 
-Status: **accepted** on 2026-12-25, for v1.1.0. Owner: this repository. A caller pins one release and relies on nothing that is not written here. A change that breaks this page is a major version.
+Status: **accepted**. Covers **v2.x**, from v2.0.0 on. Owner: this repository. A caller pins one release and relies on nothing that is not written here. A change that breaks this page is a major version.
+
+## Versions
+
+This page describes one major version at a time. For an older release, read the page at its tag.
+
+| Release | Contract | What changed for a caller |
+| --- | --- | --- |
+| v2.0.0, 2026-12-26 | This page | Flow mode: a photo wider than high is on at most two tiles, any other photo on one. The same set can take a tile more than in v1.1.0. The order of the photos can change the number of tiles, so plan again after a change of order. A photo too wide for its tiles is whole. The options, the plan format and single mode are the same |
+| v1.1.0, 2026-12-25 | [Page at v1.1.0](https://github.com/robotjoosen/image-stitcher-cli/blob/v1.1.0/docs/contract.md) | The first contract. New: `--ratio`, `--max-width 0` and `--analyse` |
+| v1.0.x | None | |
+
+A release that changes what a caller can rely on adds a row here, and a new major version also changes the status line. Both are in the pull request that makes the change.
 
 ## Who does what
 
@@ -26,9 +38,9 @@ image-stitcher --input IN --output OUT --mode flow --target-size 1080 --ratio po
 | `OUT` | New or empty. The tool creates it |
 | `--mode` | `flow`: one strip, cut into tiles. A photo wider than high is on at most two tiles, any other photo on one. Photos are scaled up to fill whole tiles and cropped evenly at the top and bottom; one too wide for its tiles is whole, with more white above and below. `single`: each photo whole and centred on its own tile |
 | `--target-size` | Tile width, default 1080. The height follows from the ratio |
-| `--ratio` | Shape of a tile: `square` (1:1, the default), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). At 1080 wide that is 1080, 1350, 1440, 566 or 1920 high; a height that is not whole is rounded up. **New** |
+| `--ratio` | Shape of a tile: `square` (1:1, the default), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). At 1080 wide that is 1080, 1350, 1440, 566 or 1920 high; a height that is not whole is rounded up. Since v1.1.0 |
 | `--whitespace-h`, `--whitespace-v` | White border in pixels, default 20 each. In flow the white between two photos is `--whitespace-h` once |
-| `--max-width` | `0` keeps a flow run in one row. **New value.** Always pass it for a post; the default 21600 starts a second row |
+| `--max-width` | `0` keeps a flow run in one row, since v1.1.0. Always pass it for a post; the default 21600 starts a second row |
 | Result | `OUT/export_0000.jpg`, `export_0001.jpg`, ...: sRGB JPEG, no EXIF, no profile, all of the same size |
 | Exit code | `0`: every tile is written. Anything else: failed, the reason is the line on stderr that starts with `Error:`, and `OUT` can hold part of the tiles and must be thrown away |
 | stdout | Progress for people. Do not read it |
@@ -39,7 +51,7 @@ The tool has no time limit and does not clean up when it is stopped: both are th
 
 ## Plan without making anything
 
-**New.** Same layout options, with the sizes of the upright photos in order. No `--input` or `--output`.
+Since v1.1.0. Same layout options, with the sizes of the upright photos in order. No `--input` or `--output`.
 
 ```sh
 image-stitcher --analyse 6000x4000,4000x6000 --mode flow --target-size 1080 --ratio portrait \
