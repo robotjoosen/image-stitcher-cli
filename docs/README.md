@@ -1,7 +1,7 @@
 
 # image-stitcher docs
 
-What v1.0.1 does not do yet is accepted and still to be built.
+These pages describe v2.x. What each release changed for a caller is in [contract.md](contract.md#versions).
 
 ## Context
 
