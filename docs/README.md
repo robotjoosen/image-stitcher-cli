@@ -22,6 +22,7 @@ image-stitcher lays photos out on equally sized JPEG tiles. People run it by han
 2. 2026-12-25, accepted: `--analyse` takes photo sizes, not files. A caller can plan before it has the photos, and planning stays instant.
 3. 2026-12-25, accepted: the shape of a tile is a named `--ratio`, on the request of the owner, and not a height in pixels. `--target-size` stays the width and `square` the default, so existing commands give the same layout and the release is a minor one.
 4. 2026-12-25, accepted: flow keeps scaling a row up to fill whole tiles and cropping top and bottom, also when a short row loses a lot. Single mode is there for whole photos.
+5. 2026-12-26, accepted: in flow a wide photo is on at most two tiles and any other photo on one, on the request of the owner. Photos still share tiles where that crops less. This costs some extra cropping and sometimes a tile, and the order of the photos can now change the number of tiles. A photo too wide for its tiles is shown whole, with more white above and below, because the plan has no crop at the sides.
 
 ## Standards
 

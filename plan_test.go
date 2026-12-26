@@ -7,7 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,7 +139,7 @@ func TestPlanMatchesSchema(t *testing.T) {
 
 func TestPlanContractExample(t *testing.T) {
 	p := planFor(t, planConfig(), "6000x4000,4000x6000")
-	want := planOutput{1080, 1350, 3, []planPhoto{{20, 20, 2202, 1310, 79, 79}, {2242, 20, 978, 1310, 78, 79}}}
+	want := planOutput{1080, 1350, 3, []planPhoto{{20, 20, 2130, 1310, 55, 55}, {2170, 20, 1050, 1310, 132, 133}}}
 	if fmt.Sprint(p) != fmt.Sprint(want) {
 		t.Errorf("plan = %+v, want %+v", p, want)
 	}
@@ -183,22 +182,6 @@ func TestPlanIsFast(t *testing.T) {
 	}
 	if d := time.Since(start); d > 100*time.Millisecond {
 		t.Errorf("plan took %v", d)
-	}
-}
-
-func TestOrderKeepsTileCount(t *testing.T) {
-	rng := rand.New(rand.NewSource(1))
-	for range 50 {
-		n := 2 + rng.Intn(10)
-		sizes := make([]string, n)
-		for i := range sizes {
-			sizes[i] = fmt.Sprintf("%dx%d", 100+rng.Intn(6000), 100+rng.Intn(6000))
-		}
-		want := planFor(t, planConfig(), strings.Join(sizes, ",")).Tiles
-		rng.Shuffle(n, func(i, j int) { sizes[i], sizes[j] = sizes[j], sizes[i] })
-		if got := planFor(t, planConfig(), strings.Join(sizes, ",")).Tiles; got != want {
-			t.Fatalf("tiles %d after shuffle, %d before: %v", got, want, sizes)
-		}
 	}
 }
 
