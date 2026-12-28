@@ -51,15 +51,42 @@ func TestRows(t *testing.T) {
 
 // A row of two photos with white 10 on each side and between is
 // 10+30+10+40+10 = 100 wide: exactly the limit. The same row with a photo of
-// 41 is 101 wide and must start a new row. Rows counts it one white short, so
-// the second case stays in one row.
+// 41 is 101 wide and must start a new row.
 func TestRowsCountsTheWhiteOfTheEdges(t *testing.T) {
 	if got := Rows([]int{30, 40}, 10, 100); !reflect.DeepEqual(got, [][2]int{{0, 2}}) {
 		t.Errorf("exactly the limit: Rows = %v, want one row", got)
 	}
-	t.Skip("fault in Rows, see the pull request: [30 41] with white 10 is 101 wide and stays in one row at limit 100")
 	if got := Rows([]int{30, 41}, 10, 100); !reflect.DeepEqual(got, [][2]int{{0, 1}, {1, 2}}) {
 		t.Errorf("one pixel wider: Rows = %v, want two rows", got)
+	}
+}
+
+func TestRowsWidePhotoGetsOwnRow(t *testing.T) {
+	tests := []struct {
+		name   string
+		widths []int
+		want   [][2]int
+	}{
+		{"first", []int{500, 10}, [][2]int{{0, 1}, {1, 2}}},
+		{"middle", []int{10, 500, 10}, [][2]int{{0, 1}, {1, 2}, {2, 3}}},
+		{"last", []int{10, 500}, [][2]int{{0, 1}, {1, 2}}},
+	}
+	for _, tt := range tests {
+		if got := Rows(tt.widths, 10, 100); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: Rows = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestComputeSpecScenarioRows(t *testing.T) {
+	sizes := []Size{{W: 1000, H: 1310}, {W: 1000, H: 1310}}
+	for limit, want := range map[int]int{2060: 1, 2059: 2} {
+		p := Params{TileWidth: 1080, TileHeight: 1350, WhitespaceH: 20, WhitespaceV: 20, MaxWidth: limit}
+		widths := []int{ScaledWidth(1000, 1310, 1310), ScaledWidth(1000, 1310, 1310)}
+		if got := len(Rows(widths, 20, limit)); got != want {
+			t.Errorf("limit %d: %d rows, want %d", limit, got, want)
+		}
+		_ = Compute(sizes, p)
 	}
 }
 

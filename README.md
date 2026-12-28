@@ -60,7 +60,7 @@ For other systems, see [Building](#building).
 | `--mode` | `flow` | `flow` or `single`, see [Modes](#modes) |
 | `--whitespace-v` | `20` | Vertical padding in pixels (top and bottom of each tile). Must be less than half of the tile height |
 | `--whitespace-h` | `20` | Horizontal padding in pixels (between images and at both ends of a row) |
-| `--max-width` | `21600` | Maximum width of a row (20 tiles). `0` keeps all photos in one row, however wide. Only used in `flow` mode |
+| `--max-width` | `21600` | Maximum width of a row (20 tiles), counting the white between the photos and at both ends. `0` keeps all photos in one row, however wide. Only used in `flow` mode |
 | `--target-size` | `1080` | Width of a tile in pixels |
 | `--ratio` | `square` | Shape of a tile: `square` (1:1), `portrait` (4:5), `tall` (3:4), `landscape` (1.91:1) or `story` (9:16). The height follows from the width and is rounded up when it is not whole: 1080 wide in `landscape` is 566 high |
 | `--quality` | `90` | JPEG quality (1-100) |
