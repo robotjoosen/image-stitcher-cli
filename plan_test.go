@@ -162,7 +162,7 @@ func TestPlanTouchesNoFiles(t *testing.T) {
 }
 
 func TestPlanRejectsBadSizes(t *testing.T) {
-	tests := map[string]string{"6000": "6000", "0x4000": "0x4000", "6000x4000,axb": "axb", "": "--analyse", "1x-2": "1x-2", "6000x4000,": `""`}
+	tests := map[string]string{"6000": "6000", "0x4000": "0x4000", "6000x4000,axb": "axb", "": "--analyse", "1x-2": "1x-2", "6000x4000,": `""`, "6000x4000, 4000x6000": `" 4000x6000"`}
 	for sizes, named := range tests {
 		err := analyse(planConfig(), sizes, &bytes.Buffer{})
 		if err == nil || !strings.Contains(err.Error(), named) {
@@ -262,5 +262,12 @@ func TestRunMatchesPlan(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPlanRejectsSpaceInList(t *testing.T) {
+	err := analyse(planConfig(), "6000x4000, 4000x6000", &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), `" 4000x6000"`) || !strings.Contains(err.Error(), "spaces are not allowed") {
+		t.Errorf("err = %v, want one naming the size with its space and saying spaces are not allowed", err)
 	}
 }

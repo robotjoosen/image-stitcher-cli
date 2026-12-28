@@ -220,6 +220,9 @@ func parseSizes(list string) ([]layout.Size, error) {
 	}
 	var sizes []layout.Size
 	for _, part := range strings.Split(list, ",") {
+		if strings.ContainsAny(part, " \t") {
+			return nil, fmt.Errorf("size %q has a space: spaces are not allowed in the list, write it like 6000x4000,4000x6000", part)
+		}
 		w, h, ok := strings.Cut(part, "x")
 		wn, werr := strconv.ParseUint(w, 10, 31)
 		hn, herr := strconv.ParseUint(h, 10, 31)
