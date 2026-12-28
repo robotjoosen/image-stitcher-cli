@@ -20,6 +20,8 @@ Out of scope: a limit on the number of tiles, captions, archives, colour profile
   Check: test `go test . -run '^TestRunRejectsPaddingWithoutRoom$'`
 - TILE-004: An unknown ratio is rejected with exit code 1 and a message that lists the five names.
   Check: test `go test . -run '^TestRunRejectsUnknownRatio$'`
+- TILE-005: A flow row is at most `--max-width` wide, counted with the white between its photos and at both ends, before it is filled up to whole tiles. A photo that is too wide by itself gets a row of its own.
+  Check: test `go test ./internal/layout -run '^TestRowsCountsTheWhiteOfTheEdges$'`
 - PLAN-001: `--analyse` prints the plan for the given sizes as JSON that `docs/plan.schema.json` accepts, and nothing else on stdout.
   Check: contract `go test . -run '^TestPlanMatchesSchema$'`
 - PLAN-002: `--analyse` reads and writes no files and does not need `--input`.
@@ -72,6 +74,16 @@ Scenario: One row for a long set
   Given 12 photos of 6000x4000
   When I run flow mode on 1080x1350 tiles with --max-width 0
   Then the photos run on in one row and there is no second row
+
+@TILE-005
+Scenario Outline: The white at both ends counts for the width of a row
+  Given two photos of 1000x1310
+  When I run flow mode on 1080x1350 tiles with 20 pixels of white and --max-width <limit>
+  Then the photos are in <rows>
+  Examples:
+    | limit | rows     |
+    | 2060  | one row  |
+    | 2059  | two rows |
 
 @TILE-003
 Scenario: Padding that leaves no room
