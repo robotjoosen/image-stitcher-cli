@@ -15,7 +15,7 @@
   "container": {"image": "golang:1.27.5"},
   "agents": {"dockerfile": "dev/fettle/Dockerfile", "env": ["CLAUDE_CODE_OAUTH_TOKEN"], "output": "claude-json"},
   "parallel": {"issues": 1, "commands": 2},
-  "daily_steps": 100,
+  "daily_steps": 999,
   "checks": [["go", "vet", "./..."]],
   "tests": [["go", "test", "./..."]],
   "docs_checks": [["python3", "tools/check_spec.py", "docs"]],
