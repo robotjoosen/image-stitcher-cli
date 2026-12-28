@@ -331,15 +331,15 @@ func TestRunRejectsEmptyRatio(t *testing.T) {
 func TestRunOneRowWide(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 108, 2, 2
-	cfg.Ratio = "portrait"
+	cfg.Ratio = "landscape"
 	cfg.Quality = 50
-	const photos = 12
+	const photos = 11
 	sizes := make([]layout.Size, photos)
 	for i := range photos {
-		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 60, 40, color.Black)
-		sizes[i] = layout.Size{W: 60, H: 40}
+		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 120, 20, color.Black)
+		sizes[i] = layout.Size{W: 120, H: 20}
 	}
-	// Scaled to full height they are about 3:2 at 1310 px: 12 photos are far wider than 21600.
+	// Each photo is 6:1, wide enough for two tiles; 11 of them are wider than 21600 px.
 	big := cfg
 	big.TargetSize, big.WhitespaceV, big.WhitespaceH = 1080, 20, 20
 
