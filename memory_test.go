@@ -15,14 +15,20 @@ import (
 	"testing"
 )
 
-// The memory tests share one build of the program and one photo. Their four
-// measurements run at the same time; each measures its own process.
+// The memory tests share one build of the program and one photo. Each
+// measurement runs its own process. At most memSlots of them run at the same
+// time, so that a small machine does not run out of memory.
+const memSlots = 2
+
+var memSlot = make(chan struct{}, memSlots)
+
 var (
 	memOnce    sync.Once
 	memDir     string
 	memBin     string
 	memPlain   []byte
-	memUpright []byte
+	memUpright []byte // orientation 6
+	memFlat    []byte // orientation 1: says it is upright already
 	memErr     error
 )
 
@@ -59,14 +65,22 @@ func memFixture(t *testing.T) {
 			return
 		}
 		memPlain = buf.Bytes()
-		// APP1 segment: Exif header, big-endian TIFF, one entry: orientation 6.
-		app1 := []byte("Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00\x00\x00\x00\x00")
-		up := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
-		memUpright = append(append(up, app1...), memPlain[2:]...)
+		memUpright = withOrientation(memPlain, 6)
+		memFlat = withOrientation(memPlain, 1)
 	})
 	if memErr != nil {
 		t.Fatal(memErr)
 	}
+}
+
+// withOrientation puts an APP1 segment with the EXIF orientation o (1 to 8)
+// after the start of the JPEG.
+func withOrientation(jpegData []byte, o byte) []byte {
+	// Exif header, big-endian TIFF, one entry: orientation o.
+	app1 := []byte("Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00")
+	app1[len(app1)-5] = o
+	up := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
+	return append(append(up, app1...), jpegData[2:]...)
 }
 
 func measurePeak(t *testing.T, data []byte, mode string, count int) {
@@ -78,6 +92,8 @@ func measurePeak(t *testing.T, data []byte, mode string, count int) {
 			t.Fatal(err)
 		}
 	}
+	memSlot <- struct{}{}
+	defer func() { <-memSlot }()
 	cmd := exec.Command(memBin, "--input", in, "--output", out, "--mode", mode,
 		"--ratio", "portrait", "--max-width", "0")
 	cmd.Env = append(os.Environ(), "GOMEMLIMIT=350MiB")
@@ -91,22 +107,31 @@ func measurePeak(t *testing.T, data []byte, mode string, count int) {
 	}
 }
 
-func runMemoryModes(t *testing.T, upright bool) {
+func runMemoryModes(t *testing.T, data func() []byte, counts map[string]int) {
 	t.Parallel()
 	memFixture(t)
-	data := memPlain
-	if upright {
-		data = memUpright
-	}
-	for mode, count := range map[string]int{"single": 20, "flow": 10} {
+	photo := data()
+	for mode, count := range counts {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			measurePeak(t, data, mode, count)
+			measurePeak(t, photo, mode, count)
 		})
 	}
 }
 
-func TestFullPostMemory(t *testing.T) { runMemoryModes(t, false) }
+var fullCounts = map[string]int{"single": 20, "flow": 10}
+
+func TestFullPostMemory(t *testing.T) {
+	runMemoryModes(t, func() []byte { return memPlain }, fullCounts)
+}
 
 // TestUprightPostMemory uses photos saved with EXIF orientation 6.
-func TestUprightPostMemory(t *testing.T) { runMemoryModes(t, true) }
+func TestUprightPostMemory(t *testing.T) {
+	runMemoryModes(t, func() []byte { return memUpright }, fullCounts)
+}
+
+// TestFlatPostMemory uses photos that say with EXIF orientation 1 that they
+// are upright already.
+func TestFlatPostMemory(t *testing.T) {
+	runMemoryModes(t, func() []byte { return memFlat }, map[string]int{"single": 5, "flow": 5})
+}
