@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"image-stitcher/internal/layout"
 )
 
 func testConfig(t *testing.T) Config {
@@ -24,6 +26,7 @@ func testConfig(t *testing.T) Config {
 		TargetSize:  100,
 		Quality:     90,
 		Mode:        ModeFlow,
+		Ratio:       "square",
 	}
 }
 
@@ -242,7 +245,7 @@ func tileSizes(t *testing.T, dir string) map[string]image.Point {
 }
 
 func TestRunRatio(t *testing.T) {
-	tests := map[string]int{"": 1080, "square": 1080, "portrait": 1350, "tall": 1440, "landscape": 566, "story": 1920}
+	tests := map[string]int{"square": 1080, "portrait": 1350, "tall": 1440, "landscape": 566, "story": 1920}
 	for ratio, height := range tests {
 		for _, mode := range []string{ModeFlow, ModeSingle} {
 			t.Run(ratio+"/"+mode, func(t *testing.T) {
@@ -308,5 +311,62 @@ func TestRunRejectsUnknownRatio(t *testing.T) {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("message %q lacks %s", err, name)
 		}
+	}
+}
+
+func TestRunRejectsEmptyRatio(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Ratio = ""
+	err := run(cfg)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, name := range ratioNames {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("message %q lacks %s", err, name)
+		}
+	}
+}
+
+func TestRunOneRowWide(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 108, 2, 2
+	cfg.Ratio = "portrait"
+	cfg.Quality = 50
+	const photos = 12
+	sizes := make([]layout.Size, photos)
+	for i := range photos {
+		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 60, 40, color.Black)
+		sizes[i] = layout.Size{W: 60, H: 40}
+	}
+	// Scaled to full height they are about 3:2 at 1310 px: 12 photos are far wider than 21600.
+	big := cfg
+	big.TargetSize, big.WhitespaceV, big.WhitespaceH = 1080, 20, 20
+
+	slot := big.TileHeight() - 2*big.WhitespaceV
+	widths := make([]int, photos)
+	for i, sz := range sizes {
+		widths[i] = layout.ScaledWidth(sz.W, sz.H, slot)
+	}
+	big.MaxWidth = 0
+	if n := len(layout.Rows(widths, big.WhitespaceH, big.layoutParams().MaxWidth)); n != 1 {
+		t.Fatalf("rows with --max-width 0 = %d, want 1", n)
+	}
+	one := layout.Compute(sizes, big.layoutParams())
+	if w := one.Tiles * big.TargetSize; w <= DefaultMaxWidth {
+		t.Fatalf("row is %d px, not wider than %d", w, DefaultMaxWidth)
+	}
+	big.MaxWidth = DefaultMaxWidth
+	if n := len(layout.Rows(widths, big.WhitespaceH, big.layoutParams().MaxWidth)); n < 2 {
+		t.Errorf("rows with the default --max-width = %d, want more than 1", n)
+	}
+
+	big.MaxWidth = 0
+	big.Input, big.Output, big.Quality = cfg.Input, cfg.Output, 50
+	if err := run(big); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(readDir(t, cfg.Output)); got != one.Tiles {
+		t.Errorf("tiles = %d, want %d from one row", got, one.Tiles)
 	}
 }
