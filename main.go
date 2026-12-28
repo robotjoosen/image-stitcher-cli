@@ -42,7 +42,7 @@ var ratios = map[string][2]int{
 func (c Config) TileHeight() int {
 	r, ok := ratios[c.Ratio]
 	if !ok {
-		r = ratios["square"]
+		panic(fmt.Sprintf("TileHeight: ratio %q is not valid; validate the Config first", c.Ratio))
 	}
 	return (c.TargetSize*r[1] + r[0] - 1) / r[0]
 }
@@ -113,7 +113,7 @@ func (c Config) validateLayout() error {
 	switch {
 	case c.Mode != ModeFlow && c.Mode != ModeSingle:
 		return errors.New("--mode must be flow or single")
-	case c.Ratio != "" && !validRatio(c.Ratio):
+	case !validRatio(c.Ratio):
 		return fmt.Errorf("--ratio %q is unknown, use one of: %s", c.Ratio, strings.Join(ratioNames, ", "))
 	case c.TargetSize < 1:
 		return errors.New("--target-size must be at least 1")
