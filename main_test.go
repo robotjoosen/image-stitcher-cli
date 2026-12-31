@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"image-stitcher/internal/layout"
 )
 
 func testConfig(t *testing.T) Config {
@@ -330,43 +329,32 @@ func TestRunRejectsEmptyRatio(t *testing.T) {
 
 func TestRunOneRowWide(t *testing.T) {
 	cfg := testConfig(t)
-	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 108, 2, 2
+	cfg.TargetSize, cfg.WhitespaceV, cfg.WhitespaceH = 1080, 20, 20
 	cfg.Ratio = "landscape"
 	cfg.Quality = 50
-	const photos = 11
-	sizes := make([]layout.Size, photos)
+	const photos = 24
 	for i := range photos {
-		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 120, 20, color.Black)
-		sizes[i] = layout.Size{W: 120, H: 20}
+		writePNG(t, filepath.Join(cfg.Input, string(rune('a'+i))+".png"), 60, 20, color.Black)
 	}
-	// Each photo is 6:1, wide enough for two tiles; 11 of them are wider than 21600 px.
-	big := cfg
-	big.TargetSize, big.WhitespaceV, big.WhitespaceH = 1080, 20, 20
-
-	slot := big.TileHeight() - 2*big.WhitespaceV
-	widths := make([]int, photos)
-	for i, sz := range sizes {
-		widths[i] = layout.ScaledWidth(sz.W, sz.H, slot)
-	}
-	big.MaxWidth = 0
-	if n := len(layout.Rows(widths, big.WhitespaceH, big.layoutParams().MaxWidth)); n != 1 {
-		t.Fatalf("rows with --max-width 0 = %d, want 1", n)
-	}
-	one := layout.Compute(sizes, big.layoutParams())
-	if w := one.Tiles * big.TargetSize; w <= DefaultMaxWidth {
-		t.Fatalf("row is %d px, not wider than %d", w, DefaultMaxWidth)
-	}
-	big.MaxWidth = DefaultMaxWidth
-	if n := len(layout.Rows(widths, big.WhitespaceH, big.layoutParams().MaxWidth)); n < 2 {
-		t.Errorf("rows with the default --max-width = %d, want more than 1", n)
-	}
-
-	big.MaxWidth = 0
-	big.Input, big.Output, big.Quality = cfg.Input, cfg.Output, 50
-	if err := run(big); err != nil {
-		t.Fatal(err)
-	}
-	if got := len(readDir(t, cfg.Output)); got != one.Tiles {
-		t.Errorf("tiles = %d, want %d from one row", got, one.Tiles)
+	// 24 photos of 60:20 in a 526 px slot are about 37900 px wide, more than 21600.
+	// One row fills up to whole tiles once (36 tiles); the default limit splits the
+	// photos in rows that are each filled up, so it makes one tile more (37).
+	for _, c := range []struct {
+		name     string
+		maxWidth int
+		want     int
+	}{
+		{"max-width 0", 0, 36},
+		{"default max-width", DefaultMaxWidth, 37},
+	} {
+		run1 := cfg
+		run1.MaxWidth = c.maxWidth
+		run1.Output = filepath.Join(t.TempDir(), "out")
+		if err := run(run1); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(readDir(t, run1.Output)); got != c.want {
+			t.Errorf("%s: tiles = %d, want %d", c.name, got, c.want)
+		}
 	}
 }
