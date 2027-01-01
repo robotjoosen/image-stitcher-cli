@@ -17,16 +17,16 @@ var cornerColors = [4]color.RGBA{
 	{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 0, 255},
 }
 
-const uprightSize = 40
+const uprightW, uprightH = 60, 40
 
 // uprightColor gives the colour of the upright photo at (x, y): one colour for
 // each quarter.
 func uprightColor(x, y int) color.RGBA {
 	i := 0
-	if x >= uprightSize/2 {
+	if x >= uprightW/2 {
 		i++
 	}
-	if y >= uprightSize/2 {
+	if y >= uprightH/2 {
 		i += 2
 	}
 	return cornerColors[i]
@@ -38,21 +38,25 @@ func uprightColor(x, y int) color.RGBA {
 // definition, so they do not depend on the program.
 func storedPhoto(t *testing.T, o int) []byte {
 	t.Helper()
-	n := uprightSize
+	w, h := uprightW, uprightH
 	// from maps a pixel of the stored photo to the upright pixel it shows.
 	from := map[int]func(a, b int) (int, int){
 		1: func(a, b int) (int, int) { return a, b },
-		2: func(a, b int) (int, int) { return n - 1 - a, b },
-		3: func(a, b int) (int, int) { return n - 1 - a, n - 1 - b },
-		4: func(a, b int) (int, int) { return a, n - 1 - b },
+		2: func(a, b int) (int, int) { return w - 1 - a, b },
+		3: func(a, b int) (int, int) { return w - 1 - a, h - 1 - b },
+		4: func(a, b int) (int, int) { return a, h - 1 - b },
 		5: func(a, b int) (int, int) { return b, a },
-		6: func(a, b int) (int, int) { return n - 1 - b, a },
-		7: func(a, b int) (int, int) { return n - 1 - b, n - 1 - a },
-		8: func(a, b int) (int, int) { return b, n - 1 - a },
+		6: func(a, b int) (int, int) { return w - 1 - b, a },
+		7: func(a, b int) (int, int) { return w - 1 - b, h - 1 - a },
+		8: func(a, b int) (int, int) { return b, h - 1 - a },
 	}[o]
-	img := image.NewRGBA(image.Rect(0, 0, n, n))
-	for b := range n {
-		for a := range n {
+	sw, sh := w, h // size of the stored photo
+	if o >= 5 {
+		sw, sh = h, w
+	}
+	img := image.NewRGBA(image.Rect(0, 0, sw, sh))
+	for b := range sh {
+		for a := range sw {
 			img.SetRGBA(a, b, uprightColor(from(a, b)))
 		}
 	}
@@ -60,12 +64,7 @@ func storedPhoto(t *testing.T, o int) []byte {
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 100}); err != nil {
 		t.Fatal(err)
 	}
-	data := buf.Bytes()
-	// APP1 segment: Exif header, big-endian TIFF, one entry: orientation o.
-	app1 := []byte("Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00")
-	app1[len(app1)-5] = byte(o)
-	out := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
-	return append(append(out, app1...), data[2:]...)
+	return withOrientation(buf.Bytes(), byte(o))
 }
 
 func nearColor(got, want color.RGBA) bool {
@@ -78,9 +77,35 @@ func nearColor(got, want color.RGBA) bool {
 	return d(got.R, want.R) < 60 && d(got.G, want.G) < 60 && d(got.B, want.B) < 60
 }
 
-// TestOrientationOnTiles runs the whole program for each EXIF orientation and
-// checks that the corners of the upright photo are on the tile where they
-// belong.
+func readTile(t *testing.T, dir string, i int) image.Image {
+	t.Helper()
+	f, err := os.Open(filepath.Join(dir, fmt.Sprintf("export_%04d.jpg", i)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := jpeg.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img.Bounds() != image.Rect(0, 0, 100, 100) {
+		t.Fatalf("tile %d bounds = %v, want 100x100", i, img.Bounds())
+	}
+	return img
+}
+
+func isWhite(c color.RGBA) bool { return nearColor(c, color.RGBA{255, 255, 255, 255}) }
+
+// TestOrientationOnTiles runs the whole program for each EXIF orientation with
+// a photo of 60x40 (upright) and checks that the corners of the upright photo
+// are on the tile where they belong, and that the edges of the photo are
+// where its shape puts them. A photo turned by 90 degrees that keeps the old
+// width and height would have another shape.
+//
+// Single mode: the photo is 100x67 in the middle of one tile, with white above
+// and below. Flow mode: the photo is scaled to two tiles wide (200x133) and
+// cropped above and below, so the shape shows in where the split between the
+// colours is: at x=100 (between the tiles) and y=50.
 func TestOrientationOnTiles(t *testing.T) {
 	for _, mode := range []string{ModeSingle, ModeFlow} {
 		for o := 1; o <= 8; o++ {
@@ -96,25 +121,50 @@ func TestOrientationOnTiles(t *testing.T) {
 					t.Fatal(err)
 				}
 				tiles := readDir(t, cfg.Output)
-				if len(tiles) != 1 {
-					t.Fatalf("tiles = %d, want 1", len(tiles))
+				want := 1
+				if mode == ModeFlow {
+					want = 2
 				}
-				f, err := os.Open(filepath.Join(cfg.Output, "export_0000.jpg"))
-				if err != nil {
-					t.Fatal(err)
+				if len(tiles) != want {
+					t.Fatalf("tiles = %d, want %d", len(tiles), want)
 				}
-				defer f.Close()
-				img, err := jpeg.Decode(f)
-				if err != nil {
-					t.Fatal(err)
+				at := func(tile, x, y int, img []image.Image) color.RGBA {
+					return color.RGBAModel.Convert(img[tile].At(x, y)).(color.RGBA)
 				}
-				if img.Bounds() != image.Rect(0, 0, 100, 100) {
-					t.Fatalf("bounds = %v, want 100x100", img.Bounds())
+				var imgs []image.Image
+				for i := range want {
+					imgs = append(imgs, readTile(t, cfg.Output, i))
 				}
-				for i, p := range []image.Point{{10, 10}, {90, 10}, {10, 90}, {90, 90}} {
-					got := color.RGBAModel.Convert(img.At(p.X, p.Y)).(color.RGBA)
-					if !nearColor(got, cornerColors[i]) {
-						t.Errorf("corner %d at %v = %v, want %v", i, p, got, cornerColors[i])
+				type probe struct {
+					tile, x, y int
+					color      int // index in cornerColors, or -1 for white
+				}
+				var probes []probe
+				if mode == ModeSingle {
+					probes = []probe{
+						// the four corners of the photo
+						{0, 3, 20, 0}, {0, 96, 20, 1}, {0, 3, 80, 2}, {0, 96, 80, 3},
+						// the edges of the photo: white outside, photo inside
+						{0, 25, 12, -1}, {0, 25, 88, -1}, {0, 25, 22, 0}, {0, 25, 78, 2},
+						// the split between the colours, in the middle
+						{0, 46, 46, 0}, {0, 54, 46, 1}, {0, 46, 54, 2}, {0, 54, 54, 3},
+					}
+				} else {
+					probes = []probe{
+						// the four corners of the photo
+						{0, 3, 3, 0}, {1, 96, 3, 1}, {0, 3, 96, 2}, {1, 96, 96, 3},
+						// the split between the colours: x=100 is the tile edge, y=50
+						{0, 96, 46, 0}, {0, 96, 54, 2}, {1, 4, 46, 1}, {1, 4, 54, 3},
+					}
+				}
+				for _, p := range probes {
+					got := at(p.tile, p.x, p.y, imgs)
+					if p.color < 0 {
+						if !isWhite(got) {
+							t.Errorf("tile %d at (%d,%d) = %v, want white", p.tile, p.x, p.y, got)
+						}
+					} else if !nearColor(got, cornerColors[p.color]) {
+						t.Errorf("tile %d at (%d,%d) = %v, want %v", p.tile, p.x, p.y, got, cornerColors[p.color])
 					}
 				}
 			})
