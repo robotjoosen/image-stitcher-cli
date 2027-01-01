@@ -13,6 +13,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The memory tests share one build of the program and one photo. Each
@@ -73,16 +74,6 @@ func memFixture(t *testing.T) {
 	}
 }
 
-// withOrientation puts an APP1 segment with the EXIF orientation o (1 to 8)
-// after the start of the JPEG.
-func withOrientation(jpegData []byte, o byte) []byte {
-	// Exif header, big-endian TIFF, one entry: orientation o.
-	app1 := []byte("Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01\x01\x12\x00\x03\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00")
-	app1[len(app1)-5] = o
-	up := []byte{0xFF, 0xD8, 0xFF, 0xE1, byte((len(app1) + 2) >> 8), byte(len(app1) + 2)}
-	return append(append(up, app1...), jpegData[2:]...)
-}
-
 func measurePeak(t *testing.T, data []byte, mode string, count int) {
 	t.Helper()
 	const budgetMB = 450
@@ -97,11 +88,13 @@ func measurePeak(t *testing.T, data []byte, mode string, count int) {
 	cmd := exec.Command(memBin, "--input", in, "--output", out, "--mode", mode,
 		"--ratio", "portrait", "--max-width", "0")
 	cmd.Env = append(os.Environ(), "GOMEMLIMIT=350MiB")
+	start := time.Now() // after the wait for a slot
 	if o, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("run: %v\n%s", err, o)
 	}
+	elapsed := time.Since(start)
 	peak := cmd.ProcessState.SysUsage().(*syscall.Rusage).Maxrss / 1024 // KB to MB
-	t.Logf("%s: peak %d MB", mode, peak)
+	t.Logf("%s: peak %d MB, took %v", mode, peak, elapsed.Round(time.Millisecond))
 	if peak > budgetMB {
 		t.Errorf("peak = %d MB, budget %d MB", peak, budgetMB)
 	}
