@@ -57,20 +57,24 @@ func TestPlaceCropsTopAndBottomApart(t *testing.T) {
 		r, _, b, _ := canvas.At(20, y).RGBA()
 		return r >> 8, b >> 8
 	}
-	for _, y := range []int{12, 17} {
+	for _, y := range []int{10, 12, 17, 19} {
 		if r, b := at(y); r < 190 || b > 10 {
 			t.Errorf("y %d: want red, got r=%d b=%d", y, r, b)
 		}
 	}
-	for _, y := range []int{22, 40, 57} {
+	for _, y := range []int{20, 22, 40, 57, 59} {
 		if r, b := at(y); b < 190 || r > 10 {
 			t.Errorf("y %d: want blue, got r=%d b=%d", y, r, b)
 		}
 	}
-	if r, b := at(5); r < 250 || b < 250 {
-		t.Errorf("white expected above the photo")
+	for _, y := range []int{5, 9} {
+		if r, b := at(y); r < 250 || b < 250 {
+			t.Errorf("y %d: want white above the photo, got r=%d b=%d", y, r, b)
+		}
 	}
-	if r, b := at(65); r < 250 || b < 250 {
-		t.Errorf("white expected below the photo")
+	for _, y := range []int{60, 65} {
+		if r, b := at(y); r < 250 || b < 250 {
+			t.Errorf("y %d: want white below the photo, got r=%d b=%d", y, r, b)
+		}
 	}
 }
