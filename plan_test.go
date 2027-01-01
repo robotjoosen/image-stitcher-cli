@@ -383,7 +383,7 @@ func TestRunMatchesPlanEdges(t *testing.T) {
 				body := edgeAt(p.Height, func(k int) color.Color { return strip.At(midX, p.Y+k) }, black, colors[i])
 				bodyEnd := edgeAt(p.Height, func(k int) color.Color { return strip.At(midX, p.Y+p.Height-1-k) }, black, colors[i])
 				gotTop, gotBottom := float64(body), float64(bodyEnd)
-				if gotTop-wantTop > 1.5 || wantTop-gotTop > 1.5 || gotBottom-wantBottom > 1.5 || wantBottom-gotBottom > 1.5 {
+				if gotTop-wantTop > 1 || wantTop-gotTop > 1 || gotBottom-wantBottom > 1 || wantBottom-gotBottom > 1 {
 					t.Errorf("photo %d: strip left at the top and bottom is %v and %v, the plan (crop %d and %d) gives %.1f and %.1f",
 						i, gotTop, gotBottom, p.CropTop, p.CropBottom, wantTop, wantBottom)
 				}
