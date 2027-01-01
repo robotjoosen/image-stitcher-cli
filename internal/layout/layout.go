@@ -43,7 +43,8 @@ func ScaledWidth(w, h, targetHeight int) int {
 	return max(1, w*targetHeight/h)
 }
 
-// Rows groups widths into rows, counting the white at both ends of a row; each row is a [start, end) range of indexes.
+// Rows groups widths into rows, counting the white at both ends of a row;
+// each row is a [start, end) range of indexes.
 func Rows(widths []int, whitespaceH, maxWidth int) [][2]int {
 	var rows [][2]int
 	total := 0
