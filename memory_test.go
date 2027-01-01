@@ -13,6 +13,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The memory tests share one build of the program and one photo. Each
@@ -87,11 +88,13 @@ func measurePeak(t *testing.T, data []byte, mode string, count int) {
 	cmd := exec.Command(memBin, "--input", in, "--output", out, "--mode", mode,
 		"--ratio", "portrait", "--max-width", "0")
 	cmd.Env = append(os.Environ(), "GOMEMLIMIT=350MiB")
+	start := time.Now() // after the wait for a slot
 	if o, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("run: %v\n%s", err, o)
 	}
+	elapsed := time.Since(start)
 	peak := cmd.ProcessState.SysUsage().(*syscall.Rusage).Maxrss / 1024 // KB to MB
-	t.Logf("%s: peak %d MB", mode, peak)
+	t.Logf("%s: peak %d MB, took %v", mode, peak, elapsed.Round(time.Millisecond))
 	if peak > budgetMB {
 		t.Errorf("peak = %d MB, budget %d MB", peak, budgetMB)
 	}
