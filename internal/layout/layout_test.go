@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -80,13 +81,67 @@ func TestRowsWidePhotoGetsOwnRow(t *testing.T) {
 
 func TestComputeSpecScenarioRows(t *testing.T) {
 	sizes := []Size{{W: 1000, H: 1310}, {W: 1000, H: 1310}}
-	for limit, want := range map[int]int{2060: 1, 2059: 2} {
-		p := Params{TileWidth: 1080, TileHeight: 1350, WhitespaceH: 20, WhitespaceV: 20, MaxWidth: limit}
-		widths := []int{ScaledWidth(1000, 1310, 1310), ScaledWidth(1000, 1310, 1310)}
-		if got := len(Rows(widths, 20, limit)); got != want {
-			t.Errorf("limit %d: %d rows, want %d", limit, got, want)
+	tests := []struct {
+		limit  int
+		xs, ws [2]int
+	}{
+		// one row: 2060 wide, filled to 2 tiles, so 1050 each
+		{2060, [2]int{20, 1090}, [2]int{1050, 1050}},
+		// two rows of one tile each, 1040 wide
+		{2059, [2]int{20, 1100}, [2]int{1040, 1040}},
+	}
+	for _, tt := range tests {
+		p := Params{TileWidth: 1080, TileHeight: 1350, WhitespaceH: 20, WhitespaceV: 20, MaxWidth: tt.limit}
+		plan := Compute(sizes, p)
+		if len(plan.Photos) != 2 {
+			t.Fatalf("limit %d: %d photos, want 2", tt.limit, len(plan.Photos))
 		}
-		_ = Compute(sizes, p)
+		for i, ph := range plan.Photos {
+			if ph.X != tt.xs[i] || ph.Width != tt.ws[i] {
+				t.Errorf("limit %d: photo %d at x %d width %d, want x %d width %d",
+					tt.limit, i, ph.X, ph.Width, tt.xs[i], tt.ws[i])
+			}
+		}
+	}
+}
+
+// With no white, two photos of 500 add up to exactly 1000: one row at
+// limit 1000, two rows at 999.
+func TestComputeLimitEdgeWithoutWhite(t *testing.T) {
+	sizes := []Size{{W: 500, H: 1000}, {W: 500, H: 1000}}
+	tests := []struct {
+		limit int
+		xs    [2]int
+		ws    [2]int
+	}{
+		{1000, [2]int{0, 500}, [2]int{500, 500}},
+		{999, [2]int{0, 1000}, [2]int{1000, 1000}},
+	}
+	for _, tt := range tests {
+		p := Params{TileWidth: 1000, TileHeight: 1000, MaxWidth: tt.limit}
+		plan := Compute(sizes, p)
+		if len(plan.Photos) != 2 {
+			t.Fatalf("limit %d: %d photos, want 2", tt.limit, len(plan.Photos))
+		}
+		for i, ph := range plan.Photos {
+			if ph.X != tt.xs[i] || ph.Width != tt.ws[i] {
+				t.Errorf("limit %d: photo %d at x %d width %d, want x %d width %d",
+					tt.limit, i, ph.X, ph.Width, tt.xs[i], tt.ws[i])
+			}
+		}
+	}
+}
+
+func TestRowsMaxIntIsOneRow(t *testing.T) {
+	want := [][2]int{{0, 3}}
+	if got := Rows([]int{1000, 2000, 3000}, 20, math.MaxInt); !reflect.DeepEqual(got, want) {
+		t.Errorf("Rows = %v, want %v", got, want)
+	}
+	sizes := []Size{{W: 1000, H: 1310}, {W: 1000, H: 1310}}
+	p := Params{TileWidth: 1080, TileHeight: 1350, WhitespaceH: 20, WhitespaceV: 20, MaxWidth: math.MaxInt}
+	plan := Compute(sizes, p)
+	if plan.Tiles != 2 || plan.Photos[0].X != 20 || plan.Photos[1].X != 1090 {
+		t.Errorf("Compute = %+v, want one row on 2 tiles", plan)
 	}
 }
 
